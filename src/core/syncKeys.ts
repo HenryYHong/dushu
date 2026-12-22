@@ -162,8 +162,8 @@ export function isLookupRecord(v: unknown): v is Lookupish {
  */
 export function mergeLookups<T extends Lookupish>(a: T, b: T): T {
   const plain = (x: T) => {
-    const c = x.context as { sentence?: unknown; bookTitle?: unknown; chapter?: unknown } | undefined;
-    return canonical({ word: x.word, pinyin: x.pinyin, gloss: x.gloss, s: c?.sentence, t: c?.bookTitle, c: c?.chapter });
+    const c = x.context as { sentence?: unknown; bookTitle?: unknown; chapter?: unknown; at?: unknown } | undefined;
+    return canonical({ word: x.word, pinyin: x.pinyin, gloss: x.gloss, s: c?.sentence, t: c?.bookTitle, c: c?.chapter, p: c?.at });
   };
   const later = a.last !== b.last ? (a.last > b.last ? a : b) : plain(a) >= plain(b) ? a : b;
   const other = later === a ? b : a;

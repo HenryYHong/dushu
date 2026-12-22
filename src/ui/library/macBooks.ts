@@ -6,6 +6,7 @@ import type { BookMeta } from '../../types';
 import { bridgeFetch, hasMacBridge, isCrossOriginBridge } from '../../core/macBridge';
 import { withBookLock } from '../../core/bookLock';
 import { bookKey } from '../../core/syncKeys';
+import { timeLimit } from '../../core/timeLimit';
 import { tt, ttn } from '../../i18n';
 
 export interface MacBook { id: string; name: string; size?: number; sha256?: string }
@@ -35,7 +36,7 @@ export async function fetchMacBooks(): Promise<MacListing> {
 
 /** The EPUB itself, as a File named like the original so the importer reads its title and author as usual. */
 export async function fetchMacBookFile(item: MacBook): Promise<File> {
-  const response = await bridgeFetch(`/api/local-books/${encodeURIComponent(item.id)}`);
+  const response = await bridgeFetch(`/api/local-books/${encodeURIComponent(item.id)}`, { signal: timeLimit(180_000) });
   if (!response.ok) throw new Error(tt('Could not read {name} from your Mac.', { name: item.name }));
   return new File([await response.blob()], item.name, { type: 'application/epub+zip' });
 }

@@ -4,7 +4,7 @@ import { dictionaryContextMeaning, wordSenseHint } from './contextSense';
 import { timeLimit } from '../core/timeLimit';
 import { chunkText } from './chunk';
 import { contextWindow, translateChecked, unverifiedDetail, type CheckIssue, type TranslateOptions } from './prompt';
-import { bridgeFetch, hasMacBridge } from '../core/macBridge';
+import { BridgeUnavailable, bridgeFetch, hasMacBridge } from '../core/macBridge';
 import { QUALITY_MODELS, LOCAL_MODELS as MODELS } from './localModels';
 import { tt } from '../i18n';
 export interface MeaningSuggestion { meaning: string; reason: string; evidence?: string; confidence: 'high' | 'medium' | 'low' }
@@ -29,8 +29,19 @@ export function translationIssue(answer: string, wineShop: boolean, terms: NonNu
   return null;
 }
 
+/** No answer came: the same request may well work in a moment, so a job that can wait asks again (ui/library/translateAhead.ts). */
+const noAnswer = (message: string): Error => Object.assign(new Error(message), { wait: 'silent' });
+
+/** A request to the Mac's model that must not outlast `ms`. `signal`: the reader's own stop. */
+async function askMac(path: string, ms: number, signal?: AbortSignal, init: RequestInit = {}): Promise<Response> {
+  try { return await bridgeFetch(`${BASE}${path}`, { ...init, signal: boundedSignal(signal, ms) }); } catch (e) {
+    if (signal?.aborted || e instanceof BridgeUnavailable) throw e;
+    throw noAnswer(tt('Could not reach your Mac. Keep it awake and connected to Tailscale.'));
+  }
+}
+
 async function localModel(signal?: AbortSignal): Promise<string> {
-  const response = await bridgeFetch(`${BASE}/api/tags`, { signal: boundedSignal(signal, 5000) });
+  const response = await askMac('/api/tags', 5000, signal);
   if (!response.ok) throw new Error(tt('The local language model is not available. Start Ollama on this Mac.'));
   const data = await response.json() as { models?: { name?: string }[] };
   const names = new Set(data.models?.map(m => m.name) ?? []);
@@ -43,7 +54,8 @@ function boundedSignal(signal: AbortSignal | undefined, timeout: number): AbortS
   return timeLimit(timeout, signal);
 }
 
-async function readGeneration(response: Response, onDelta?: (text: string) => void): Promise<string> {
+async function readGeneration(response: Response, onDelta?: (text: string) => void, signal?: AbortSignal): Promise<string> {
+  const ended = () => noAnswer(tt('The translation connection ended before completion. Please retry.'));
   if (!response.body) {
     const data = await response.json() as { response?: string; error?: string; done_reason?: string };
     if (data.error) throw new Error(data.error);
@@ -67,7 +79,7 @@ async function readGeneration(response: Response, onDelta?: (text: string) => vo
   };
   try {
     for (;;) {
-      const { done, value } = await reader.read();
+      const { done, value } = await reader.read().catch((e: unknown) => { throw signal?.aborted ? e : ended(); });
       pending += done ? decoder.decode() : decoder.decode(value, { stream: true });
       let end: number;
       while ((end = pending.indexOf('\n')) >= 0) {
@@ -80,7 +92,7 @@ async function readGeneration(response: Response, onDelta?: (text: string) => vo
     await reader.cancel().catch(() => {});
     throw error;
   } finally { reader.releaseLock(); }
-  if (!finished) throw new Error(tt('The translation connection ended before completion. Please retry.'));
+  if (!finished) throw ended();
   return answer.trim();
 }
 
@@ -107,13 +119,13 @@ export function createLocalTranslator(): Translator {
         // A sense contradiction is held back until it is checked, so a wrong answer is never streamed into the reader.
         const held = req.mode === 'translate' && (!!hint || glossary.some(term => term.kind === 'term'));
         const generate = async (system: string, message: string, onDelta?: (soFar: string) => void) => {
-          const response = await bridgeFetch(`${BASE}/api/generate`, {
-            method: 'POST', signal: boundedSignal(opts?.signal, 180000),
+          const response = await askMac('/api/generate', 180000, opts?.signal, {
+            method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ model, system, prompt: message, stream: true, think: false, options: { temperature: 0, num_ctx: 4096, num_predict: 1400 } }),
           });
           if (!response.ok) throw new Error(tt('The local model could not translate ({status}).', { status: response.status }));
-          return readGeneration(response, onDelta);
+          return readGeneration(response, onDelta, opts?.signal);
         };
         const result = await translateChecked({ ...req, text, context: contextWindow(evidence, text), terms: glossary }, generate, {
           target: 'local', signal: opts?.signal, hints: hint ? { [hint.word]: hint.sense } : undefined,

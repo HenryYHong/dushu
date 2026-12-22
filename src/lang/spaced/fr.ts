@@ -7,6 +7,7 @@ import { frenchContext } from './fr-context';
 export const FRENCH: SpacedLang = {
   id: 'fr',
   script: 'latin',
+  prior: true,
   elisions: ["l'", "d'", "j'", "m'", "n'", "s'", "t'", "c'", "ç'", "qu'", "jusqu'", "lorsqu'", "puisqu'", "quoiqu'", "presqu'",
     "entr'"],
   hyphenClitics: ['je', 'tu', 'il', 'elle', 'on', 'nous', 'vous', 'ils', 'elles', 'ce', 'le', 'la', 'les', 'lui', 'leur', 'moi',

@@ -25,6 +25,8 @@ export const ENGLISH: SpacedLang = {
   phrasesBeforeNoun: true,
   // to-day, to-morrow, sand-bank (Peter Rabbit, Jane Eyre): today, tomorrow, sandbank.
   joinHyphens: true,
+  // The Chinese exam lists.
+  levels: true,
   // /ˈkʌlə/ on the card, from ECDICT (ipa.tsv.gz).
   pronunciations: true,
   respell: (folded) => (/[-‐]/.test(folded) ? [folded.replace(/[-‐]/g, '')] : []),

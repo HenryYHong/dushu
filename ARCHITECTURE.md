@@ -81,7 +81,7 @@ in Node tests. Real files are present; tests should use them (they load in ~0.3 
 | `chars.tsv.gz` | char, readings, definition, strokes, rs, simp, trad, variants, compatOf | 102,999 |
 | `chars-extra.tsv.gz` | char, readings, definition (Wiktionary supplement; may be absent) | 5,132 |
 | `cedict-extra.tsv.gz` | same columns as `cedict` (Wiktionary words CC-CEDICT lacks; optional) | see file |
-| `book-words.tsv.gz` | trad, simp, pinyin, defs, optional segmentation count (curated senses for the words the books use most; optional) | ~430 |
+| `book-words.tsv.gz` | trad, simp, pinyin, defs, optional segmentation count (curated senses for the words the books use most; optional) | 536 |
 | `reading-model.tsv.gz` | `!` settings rows (features version, default threshold, `threshold:<char>` for a character's own), then char, readings, biases, one `feature weights` column per feature (the reading model, §4.1; CC BY-SA, made by `scripts/train_reading_model.py`; optional, loaded after the dictionary) | 39 characters, 138 KB |
 | `words.tsv.gz` | word, count | 287,084 |
 | `corpus-words.tsv.gz` | `# format 1`; word, count (a count read off free text for a dictionary word jieba never counted), or trad, simp, pinyin, defs, count (a word no dictionary has); made by `scripts/build_corpus_words.py`, CC BY-SA; optional | 313 counts, 189 words, 7 KB |
@@ -115,7 +115,7 @@ Details:
   forms (有些, 有一些). A row with only 5 columns (a cached old file) grades the word, not its readings.
   The trad column is often a rare variant for a single character (时 → 旹, 听 → 听), so `dict.hsk()` falls back to the simplified
   form of a traditional spelling it misses.
-- `cedict-extra` is repaired by `python3 scripts/build_data.py --repair-extra` (re-cuts mis-split readings, drops dialect-only rows and rows no character can read). The loader resolves "variant of X" and "see X" pointer rows to the target's meaning, and `entriesForReading(entries, syllables, shown, around)` can reorder senses by the neighbors (里 after a number is a distance).
+- `cedict-extra` is repaired by `python3 scripts/build_data.py --repair-extra` (re-cuts mis-split readings, drops dialect-only rows and rows no character can read). The loader resolves "variant of X" and "see X" pointer rows to the target's meaning, and `entriesForReading(entries, syllables, shown, around)` can reorder senses by the neighbors (里 after a number is a distance; `OTHER_WORD` in `core/reading.ts`: 云 余 咸 丑 钟 台, which are 雲 餘 鹹 醜 鐘 臺 unless the neighbors say otherwise). A flashcard saved with a lead meaning that was wrong and has been put right is corrected when the Chinese library opens (`store/cardFixes.ts`): a later fix of that kind adds its row there.
 - `book-words` (source `scripts/data/book-words.tsv`, built by `python3 scripts/build_data.py --book-words`, original wording, CC0): CC-CEDICT
   lists the rarer sense of many common words first (行者 "pedestrian", 只見 "to see over and over", 姨娘 "maternal aunt", 罷 "to stop", 后 "empress").
   A row replaces the CC-CEDICT row with the same trad, simp and pinyin (same case first: `Ba1 jie4` the name is not `ba1 jie4` the precepts), or is
@@ -666,7 +666,7 @@ settings.sandhi is on (the caller decides).
 - `books.list()` sorts by `lastOpenedAt ?? addedAt`; the reader calls `books.update(id, {lastOpenedAt})`.
   `progress.set` does not touch it. `BookMeta.chapterTitles` is filled by `books.add`.
 - `Progress` has an optional `offset`: in Pages a page often starts mid-paragraph, so progress is `{block, offset}` (UTF-16 offset inside the
-  block) and a reload lands on the same page. Scroll ignores it. Backups keep it.
+  block) and a reload lands on the same page. Scroll saves and restores it too, as the line at the top. Backups keep it.
 - `lexicon.{get, putDetected, upsert, remove, detected}` take a scope (a book id, or `'*'` for the user's words in every book). `putDetected(scope,
   rows, version)` replaces the scope's automatic rows, keeps every row the user wrote and every disabled row (so a rejected word does not come
   back), and records the detector version; `detected(scope, minVersion)` is true when a scan at least that new ran. `books.remove` deletes the
@@ -722,17 +722,23 @@ settings.sandhi is on (the caller decides).
   translation or explanation. Word cards may request a separate contextual suggestion, always
   marked as fallible AI and never substituted for dictionary entries.
 - **Out of reach.** On Wi-Fi with no internet `navigator.onLine` stays true and requests hang. `core/cloud.ts` `cloudReachable()` asks
-  the sync server's root for 4 s at most and remembers (yes for 2 minutes, no for 30 s, asked anew when the browser comes online
-  or on Try again); while it is down Claude and `account` are unavailable at once. Every request has a time limit
-  (`core/timeLimit.ts`, which also works without AbortSignal.any).
+  the sync server's root and waits 4 s (longer on a line whose last answer was slow); the question itself runs on for 15 s, so a late
+  answer still counts. It remembers yes for 2 minutes and no for 30 s, and asks anew when the browser comes online or on Try again;
+  while it is down Claude and `account` are unavailable at once. Every request has a limit (`core/timeLimit.ts`): `timeLimit` for the
+  whole of it, `quietLimit` for silence (Claude 45 s, a book download 60 s). Neither uses AbortSignal.any, whose timeout Safari's engine
+  can lose, and a request stopped by its limit rejects there as AbortError, so whether the reader stopped it is read from the reader's
+  own signal, never from the error's name. A data file that has not started to come after 5 s is read from the stored copy
+  (`core/dataFetch.ts`).
 - **Saved translations** (`core/savedTranslations.ts`). Each sentence and paragraph translated is kept on the device, in a database of
   its own (`dushu-translations`: not synced, not backed up), under the book's language, the language translated into and a hash of
-  the text (spacing evened out, Chinese in simplified). The panel shows a kept one at once and offers Translate again; one from
+  the text (spacing evened out, Chinese in simplified with 著 written 着; a key from before that is still found). The panel shows a kept one at once and offers Translate again; one from
   Chrome or MyMemory only when nothing better is in reach. Offline, a sentence with none of its own shows its paragraph's, saying so.
   Deleting a book, or all data, deletes them. **Save translations** (a book's menu, `ui/library/translateAhead.ts`) makes them
   ahead for the chapters from the reading place: sentences go numbered, several paragraphs to a request, and each sentence and
   paragraph is kept; an answer that ran them together is asked again paragraph by paragraph. One book at a time, in the
-  background; it stops, keeping what is done, when the day's allowance runs out, the server is gone, or three requests in a row fail.
+  background. With no answer, or a busy service, it waits (5, 30, then 60 s, about eight minutes in all; at once when the device is back
+  online or the page is on screen again) and asks for the same group again. It stops, keeping what is done, when the day's allowance
+  runs out, on signing out, or when three groups in a row are refused. Each sentence is checked against its own answer.
 - `pickTranslator` with `auto`: Claude (skipped under Local only) → evaluated local Qwen3.5 9B → Qwen through the account (signed in, not
   Local only) → ready Chrome → smaller local model → Chrome download → gloss. Claude through the Mac comes first when it is ready and Local only is off. (MyMemory sends text to a third party, so auto never picks it; the user opts in.)
   The Translator API's availability values are available/downloadable/downloading/unavailable; chrome.ts maps them to
@@ -1391,7 +1397,8 @@ books go through the account, and so do the reader's corrections (§4.12: names 
 - **Translation for everyone signed in** (`POST /ai/translate`): Qwen3 30B-A3B on Workers AI (`@cf/qwen/qwen3-30b-a3b-fp8`) with the
   local model's prompt and checks, names spelled out (`translateChecked`, target `local`, `spelling`), and Qwen's `/no_think` switch, 600 characters at most. It costs
   about 4 neurons a sentence. Three are taken before the call and the rest of `usage.neurons` after, against the reader's UTC day
-  (800; the owner's is the whole 4,000) and everyone's (4,000). With read-aloud's 48,000 characters (about 4,300 neurons), the day stays
+  (800; the owner's is the whole 4,000) and everyone's (4,000). Save translations marks its requests (`ahead`), and those count against a
+  pool of their own as well: 2,000 in all, 800 a reader, so a tapped sentence always has room. With read-aloud's 48,000 characters (about 4,300 neurons), the day stays
   under Workers AI's free 10,000, so nothing is ever billed. Answer: `{ text, unverified? }`.
 - **Bringing a device everything**: `copyMacIntoAccount` (core/sync.ts) runs beside a sync on a signed-in device that reaches the Mac,
   once the account has answered, once per account and Mac (`dushu.cloud.mac-copied.v1`; a failure waits 5 minutes), and only into the
@@ -1429,6 +1436,10 @@ books go through the account, and so do the reader's corrections (§4.12: names 
   The poll is not what keeps devices in step: changes go out within seconds, and a device asks whenever it is looked at again. The reader waits up to 1.5 s for a sync
   before it reads the saved place (`syncBeforeOpen`), never saves a place that did not move (so opening a book on a stale device cannot
   overwrite a newer place), and when another device's place arrives for the open book it offers "Go there" (`dushu:remote-progress`).
+  To move is to turn a page or scroll the text: another screen size, a rotation, bigger text or the pinyin puts other words at the top and
+  saves nothing. One exception: when the end of the book is on this screen and was not on the one the place was saved on, the same place is
+  saved as finished with its old time plus 1 ms. The event carries `unsent: true` when the arriving place replaced one read here that had not
+  been sent; a reader who had read on and leaves the offer alone has their own place saved again on leaving.
 - **Settings** → Your Mac and iPad → Sync: a switch (localStorage `dushu.sync.off.v1`, or the language's own), Sync now, and the
   status. Delete all data turns that library's sync off on that device, so the Mac's (or the account's) copy stays there until it is
   turned on again; another language's turns off only its own. It first stops the syncer and waits for a sync under way (`stop()`
@@ -1905,7 +1916,7 @@ Empty state explains what the app does in two sentences.
   hidden from screen readers while the next word settles in (about 300 ms in all, the next card usable at once); once the
   answer shows, a finger or pen can swipe the card to grade it (right Got it or Good, left Forgot or Again, a faint tint and
   label on the way, past about a third of the card or a flick; touch-action pan-y keeps the page scrolling); from 3 remembered
-  in a row a quiet "3 in a row" sits over the card's top-left edge beside Pengu (`ReviewSession.streak`), gone at a forgotten
+  in a row a quiet "3 in a row" sits over the card's top-left edge (`ReviewSession.streak`), gone at a forgotten
   word; the summary's numbers count up as its tiles ease in (screen readers read the final numbers from a hidden copy).
   Web Animations only, gated on `Element.animate` and reduced motion, so nothing waits on them and tests run without them.
 
@@ -1914,7 +1925,13 @@ Empty state explains what the app does in two sentences.
   `log: false`. One row per simplified headword per local day (count, first, last, reading as read, gloss, sentence, book). The
   Vocabulary screen has Saved | Looked up tabs (`dushu.vocab.tab`); Looked up groups by day, newest first, each day with Practice, plus
   "Practice the last 7 days" (one row per word). Practice is a run of its own (Again puts the word at the end, Got it moves on) and
-  never touches the SRS schedule; its star saves to the flashcards. Synced through the Mac (§4.11).
+  never touches the SRS schedule; its star saves to the flashcards. A switch at the top (`dushu.practice.mode`) turns it to **Fill the gap**
+  (`ui/vocab/gap.ts`, pure): the reader's own sentence with the word left out, its meaning as the hint, and four choices from the
+  reader's own words, alike in length and kind; a wrong one comes back at the end of the run. A row's context holds the word's place in
+  its sentence (`at`), so the right one of two is marked. Synced through the Mac (§4.11).
+- Review can take back its last answer (Undo, U: `store.undoReview` puts the old schedule back and deletes the log entry, unless the word
+  changed since) and drop a word (I know this word, K: known, and its flashcard removed). The bar is drawn from the right answers still
+  needed, with "{n} to see again" beside it; at the end the focus goes to the summary's title.
 - Motion of saved words (`ui/vocab/motion.ts`, on Review's `canMove`/`play`): a star or check that turns on (the word card's Save and
   Known, a Looked up row's star, Practice's star) pops once, 1.15 and back in 200 ms; turning off, and a card opening, do nothing. In
   Saved and Looked up, a change to the words themselves (removed, put back, saved or removed elsewhere; `render(changed)`) is patched
@@ -1999,8 +2016,8 @@ to the account tells it the time zone and the app's language (`about`), so remin
   Under prefers-reduced-motion the old pages cross-fade out (about 180 ms) instead of flipping or cutting.
   Chapter edges flow into the next/previous chapter (the next chapter's first pages, and a short previous chapter, are ready in idle time).
   A key, a tap or a swipe toward a chapter that is not ready yet gets it ready and then turns to it, animated.
-- Position: progress keeps the first block on the current page; resizing, rotating, changing font size or
-  pinyin re-paginates and lands on the page that contains that block. 60 fps turns (transform/opacity only).
+- Position: progress keeps the place the chapter was opened at until a page is turned, then the top of the pages on show
+  (`Pager.place`); resizing, rotating, changing font size or pinyin re-paginates and lands on the page that contains it. 60 fps turns (transform/opacity only).
 - **Even pinyin grid (both layouts):** when a paragraph shows pinyin, every Han character occupies the same
   cell width: padding on both sides of the character (`--rd-pad`) with `white-space: nowrap` on the character box (letter-spacing would
   split the box at line ends and push pinyin off center), cell width `--rd-cell` and pinyin size `--rd-rt` set from the measured width of a
@@ -2010,6 +2027,8 @@ to the account tells it the time zone and the app's language (`about`), so remin
   indented exactly two cells (`--rd-indent`); without the grid it is 2em. The rt holds
   `span.rd-rtx`, which the stylesheet centers over its character; it never pushes characters apart. Full-width marks (`span.rd-pu`) take half a
   cell: a closing mark hugs the character before it, an opening one the character after, and the empty half of a mark hangs over its neighbor.
+  ！ is drawn in the middle of its box by some fonts and at the left by others, so how far it moves left is measured from its pixels in the
+  reading font (`--rd-bang`, and `--rd-bang-h` for the bold headings; `grid.ts`).
   Tone colors tint the pinyin (`rt.tone-N` is 74% tone color, 26% text color: at least 4.5:1 in all three themes, checked by a test).
   The active word, a selected phrase and the word being read aloud are one band that includes the pinyin row (`::after`), punctuation in
   a phrase included. Characters whose pinyin is
@@ -2105,7 +2124,7 @@ to the account tells it the time zone and the app's language (`about`), so remin
   an ETag check, then deletes that cache. Each dictionary folder in the build has a `sizes.json` (`writeDataSizes`) that the reader's
   download line reads. Three caches:
   `dushu-app-<build>` (index.html and `assets/` from the stored copy, so the app opens at once on a dead or slow connection; a new release is found by the
-  worker's own update check. An update installs whole or not at all: each code file is tried three times, and with one missing, or a page that is not this
+  worker's own update check. An update installs whole or not at all: each file is tried three times, and with a code file missing, or a page that is not this
   build's, the install fails and the version already here stays, going on from the files it has the next time. The PDF worker and CMaps included; replaced on every build, but a hashed
   file the previous build stored is copied from its cache instead of downloaded), `dushu-static-<data version>` (`data/`, `samples/`,
   the two Newsreader files; survives app updates; the data version hashes the bytes of `data/`, `samples/` and `fonts/`, so a release that
@@ -2292,7 +2311,8 @@ exists.
 - **English for Chinese speakers.** For a Chinese reader the English library explains English in Chinese. Its main dictionary
   (`scripts/lang/en/build_en.py`) is ECDICT (MIT): Chinese glosses and hints, the forms of each word
   (went is go's past tense; a noun's 's and s' its possessive), COCA/BNC ranks, and the Chinese exam lists, which give its levels
-  (`levels.tsv.gz`, read by the spaced engine when a language has one: 中考, 高考, CET-4, CET-6, IELTS/TOEFL with 考研, GRE; a word
+  (`levels.tsv.gz`, read by the spaced engine when a language's `SpacedLang` says it has one (`levels`; `prior` is the same for `prior.tsv.gz`: a file that
+  does not exist is never asked for, since on a dead connection that request never ends): 中考, 高考, CET-4, CET-6, IELTS/TOEFL with 考研, GRE; a word
   is at the first list it is on). The main dictionary keeps about 68,000 words (ranked, on a list, or met in the starter books); the
   other 340,000 single ECDICT words with a translation are in `data/en/rare/<first two letters>.tsv.gz` (`build_rare.py`, 6 MB in
   all), which the word card fetches only for a word the dictionary lacks (cavillers: caviller), trying its regular forms
@@ -2339,12 +2359,16 @@ exists.
   so it works with no connection at all (an iPad on a plane), not only what was opened before: every dictionary file the build
   listed (`sizes.json`: the rare words and the own-language meanings too), every classic and its cover, and for Chinese and
   Japanese the reading fonts (the stylesheet the page linked and each font file it names) and Jigmo; for Chinese also the stroke
-  order of every HSK character. The files are fetched through the service worker, a few at a time, skipping what is stored; it
-  says how many are stored when Settings opens, and asks the browser to keep the storage. The service worker keeps stroke-order
+  order of every HSK character and of the characters in the books on the device (one the stroke site has none for is remembered in
+  `dushu.no-strokes.v1` and left out of the count). The files are fetched through the service worker, a few at a time, skipping what is stored
+  (one with nothing heard for 30 seconds is given up, and after six in a row from one site the rest from there are not asked for); it
+  says how many are stored when Settings opens, says "Everything" only after counting what is really in the caches, and asks the browser
+  to keep the storage. The service worker keeps stroke-order
   data from jsDelivr in a cache no update clears (`dushu-strokes-v1`), and an update carries everything the old caches held into
   the new ones, so what was saved stays saved: the build writes each file's content fingerprint (`content-hashes.json`), and a
   file whose fingerprint matches the copy the last install kept is copied with no download (GitHub Pages' ETags change with
-  every deploy, so they cannot say this); a changed one is fetched, and one that cannot be fetched keeps its old copy. One press
+  every deploy, so they cannot say this); a changed one is fetched, and one that cannot be fetched keeps its old copy. The kept list of fingerprints is
+  written last and says what each stored file really is, so a file kept old is fetched by the next update, also when only code changed. One press
   saves every language the reader is learning (the welcome's plan). Offline, a sentence
   shows its saved translation, or its paragraph's, and with none says so and shows word by word; Find a book says it needs the
   internet. Under the row, `readiness()` lists what a trip needs and how to get what is missing: books, a voice of this device,

@@ -459,8 +459,8 @@ export function createChapterView(o: ChapterViewOptions): ChapterView {
     for (const x of els) {
       const r = x.getBoundingClientRect();
       if (!r.width && !r.height) continue;
-      // ！ is drawn moved to the left (rd-pu-b): its band stays where its box was.
-      const shift = x.classList.contains('rd-pu-b') ? 0.3 * em : 0;
+      // ！ is drawn moved to the left (rd-pu-b), as far as its font needs: its band stays where its box was.
+      const shift = x.classList.contains('rd-pu-b') ? -Number.parseFloat(getComputedStyle(x).left) || 0 : 0;
       // From a little above the character to its foot, as far as the cell reaches.
       const q = { l: r.left + shift, r: r.right + shift, t: r.top - 0.36 * em, b: r.bottom + 0.02 * em };
       const line = lines[lines.length - 1];

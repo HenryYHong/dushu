@@ -14,7 +14,7 @@ import { getPlan, PLAN_KEY } from '../../core/plan';
 import { OWNER_KEY, SESSION_KEY, URL_KEY } from '../../core/cloud';
 import { DECLINED_KEY, STORE_KEY as MAC_BRIDGE_KEY, connectedMac, isMacOrigin } from '../../core/macBridge';
 import { langName, num, tt, ttn, uiLocale } from '../../i18n';
-import { packFiles, savePack, storedCount, type PackFile } from '../../core/offlinePack';
+import { bookCharacters, notStored, obtainable, packFiles, savePack, storedCount, type PackFile } from '../../core/offlinePack';
 import { forgetTranslations, savedCounts } from '../../core/savedTranslations';
 import { keepAwake } from '../../core/keepAwake';
 import { chromeSupported, getTranslator } from '../../translate';
@@ -93,6 +93,8 @@ export async function eraseAllData(ctx: AppContext): Promise<void> {
   // would write it into the empty library. This page's syncer is stopped and waited for (it applies nothing once stopped), and
   // the wipe holds the sync lock, so a sync in another tab ends first and finds its switch off after.
   await currentSyncer()?.stop();
+  // And a Save translations job, whose next answer would be kept after the wipe.
+  await import('../library/translateAhead').then((m) => m.stopFor()).catch(() => {});
   await withoutSync(() => erase(ctx));
 }
 
@@ -152,31 +154,35 @@ function offlineRow(ctx: AppContext): HTMLElement {
       icon(it.ok ? 'check' : 'info'), h('span', null, h('b', null, it.name), ' ', it.line))));
   };
   void showChecks();
-  let files: PackFile[] | null = null;
-  const list = async (): Promise<PackFile[]> => {
-    if (files) return files;
+  const makeList = async (): Promise<PackFile[]> => {
     // Chinese and Japanese read with the reading fonts: their stylesheet is linked first (as those libraries do), so its font
     // files are listed too.
-    if (langs.some((l) => l === 'zh' || l === 'ja')) await import('../../fonts').catch(() => {});
+    if (langs.some((l) => l === 'zh' || l === 'ja')) await import('../../fonts');
+    // The books of this library: another language's are in a store of their own.
+    const chars = here === 'zh' ? await bookCharacters(ctx.store.books, await ctx.dict().catch(() => undefined)) : undefined;
     const seen = new Set<string>();
     const all: PackFile[] = [];
     for (const l of langs) {
-      for (const f of await packFiles(l, document.baseURI, { readText: (u) => fetchDataText(u), doc: document })) {
+      for (const f of await packFiles(l, document.baseURI, { readText: (u) => fetchDataText(u), doc: document, chars })) {
         if (!seen.has(f.url)) { seen.add(f.url); all.push(f); }
       }
     }
-    return (files = all);
+    return all;
   };
+  let files: Promise<PackFile[]> | null = null;
+  // One that could not be made whole (a list did not come) is made again the next time it is asked for.
+  const list = (): Promise<PackFile[]> => (files ??= makeList().catch((e) => { files = null; throw e; }));
   const mb = (bytes: number) => num(Math.round(bytes / 1e5) / 10);
   const canKeep = () => typeof caches !== 'undefined' && !!navigator.serviceWorker?.controller;
   const done = tt('Everything for {languages} is saved on this device, so it works with no connection.', { languages });
+  const saved = (n: number, total: number) => tt('{n} of {total} files are saved on this device.', { n: num(n), total: num(total) });
   // How much is saved already, when Settings opens.
   void (async () => {
     if (!canKeep()) return;
     try {
       const f = await list();
       const n = await storedCount(f);
-      line.textContent = n >= f.length ? done : tt('{n} of {total} files are saved on this device.', { n: num(n), total: num(f.length) });
+      line.textContent = n >= f.length ? done : saved(n, f.length);
     } catch { /* said when the button is pressed */ }
   })();
   btn.addEventListener('click', async () => {
@@ -193,9 +199,12 @@ function offlineRow(ctx: AppContext): HTMLElement {
       const r = await savePack(f, (p) => {
         line.textContent = tt('Saving {done} of {total} files ({mb} MB so far)…', { done: num(p.done), total: num(p.total), mb: mb(p.bytes) });
       });
-      line.textContent = r.failed
-        ? tt('Saved, but {n} files could not be fetched. Press again with a better connection to finish.', { n: num(r.failed) })
-        : done;
+      // What is stored is counted, not what came: a device that is out of space fetches a file and cannot keep it.
+      const wanted = obtainable(f);
+      const missing = (await notStored(wanted, 3000)).length;
+      line.textContent = !missing ? done
+        : missing <= r.failed ? tt('Saved, but {n} files could not be fetched. Press again with a better connection to finish.', { n: num(missing) })
+        : `${saved(wanted.length - missing, wanted.length)} ${tt('This device may be out of space. Free some up, then press again.')}`;
     } catch {
       line.textContent = tt('Could not save for offline use. Check the connection and press again.');
     } finally {
@@ -314,7 +323,8 @@ export function dataGroup(ctx: AppContext): HTMLElement {
   return group(tt('Data'), null,
     memoryWarning,
     offlineRow(ctx),
-    row(tt('Backup'), tt('Your words, known words, progress, bookmarks, looked-up words, review history and settings. Books are not included, so on another device import the same book files first.'),
+    row(tt('Backup'), tt('Your words, known words, progress, bookmarks, looked-up words, review history and settings. Books are not included, so on another device import the same book files first.')
+      + ' ' + tt('It covers this language only. Your reading streak is kept by signing in.'),
       h('div.set-backup', null, h('div.set-btn-row', null, exportBtn, importBtn, file), status)),
     row(tt('Delete all data'), isChinese() ? tt('Removes books, words and settings from this browser.')
       : tt('Removes your {language} books, words and settings from this browser.', { language: langName(lang().id, lang().name) }), delBtn));

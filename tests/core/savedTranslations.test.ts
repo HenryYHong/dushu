@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { forgetBookTranslations, forgetTranslations, saveTranslations, savedAmong, savedCounts, savedTranslation, translationKey, type SavedTranslation } from '../../src/core/savedTranslations';
+import { forgetBookTranslations, forgetTranslations, hasBookTranslations, saveTranslations, savedAmong, savedCounts, savedTranslation, translationKey, type SavedTranslation } from '../../src/core/savedTranslations';
 
 const simp = (t: string) => t.replace(/遠/g, '远').replace(/麼/g, '么');
 const row = (key: string, more: Partial<SavedTranslation> = {}): SavedTranslation => ({ key, text: 'He left.', by: 'claude', at: 1, ...more });
@@ -15,6 +15,19 @@ describe('the key of a text', () => {
     expect(translationKey('zh', 'es', '他走得很远。', simp)).not.toBe(k);
     expect(translationKey('ja', 'en', '他走得很远。', simp)).not.toBe(k);
     expect(translationKey('zh', 'en', '他走得很近。', simp)).not.toBe(k);
+  });
+  it('is the same where the simplified page writes 着 for the book’s 著, and a translation saved under the key from before is still found', async () => {
+    const now = translationKey('zh', 'en', '他看著我。', simp);
+    expect(translationKey('zh', 'en', '他看着我。', simp)).toBe(now);
+    // Without `simplify` the text is taken as it is: the key the version before gave a text with 著 in it.
+    const before = translationKey('zh', 'en', '他看著我。');
+    expect(before).not.toBe(now);
+    await saveTranslations([row(before)]);
+    expect(await savedTranslation(now)).toMatchObject({ text: 'He left.' });
+    expect(await savedAmong([now, translationKey('zh', 'en', '他走了。', simp)])).toEqual(new Set([now]));
+    // One saved since is the one that counts.
+    await saveTranslations([row(now, { text: 'He is looking at me.' })]);
+    expect((await savedTranslation(now))!.text).toBe('He is looking at me.');
   });
   it('keeps the spaces between the words of a language that has them, however many there are', () => {
     expect(translationKey('es', 'en', 'Se fue  a\ncasa.')).toBe(translationKey('es', 'en', 'Se fue a casa.'));
@@ -39,7 +52,9 @@ describe('what is kept', () => {
     const d = translationKey('es', 'en', 'Uno.');
     await saveTranslations([row(a, { book: 'b1' }), row(b, { book: 'b2' }), row(c), row(d, { book: 'e1' })]);
     expect(await savedCounts('zh')).toEqual({ texts: 3, books: 2 });
+    expect(await hasBookTranslations('b1')).toBe(true);
     await forgetBookTranslations('b1');
+    expect(await hasBookTranslations('b1')).toBe(false);
     expect([...await savedAmong([a, b, c, d])].sort()).toEqual([b, c, d].sort());
     await forgetTranslations('zh');
     expect([...await savedAmong([a, b, c, d])]).toEqual([d]);

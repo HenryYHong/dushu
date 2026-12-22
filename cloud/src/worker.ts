@@ -121,6 +121,12 @@ const SPEECH_SHARE_CHARS = 8_000;
 const TRANSLATE_MODEL = '@cf/qwen/qwen3-30b-a3b-fp8';
 const TRANSLATE_NEURONS = 4_000;
 const TRANSLATE_SHARE_NEURONS = 800;
+/**
+ * "Save translations" (src/ui/library/translateAhead.ts) marks its requests, and they have a day of their own inside
+ * everyone's: half of it, the owner's included, with a reader's share counted apart from the one for what they tap. One tap on
+ * Save sends hundreds of requests, so without this a few readers left nobody a sentence.
+ */
+const TRANSLATE_AHEAD_NEURONS = 2_000;
 /** Taken before the model runs; the rest of what it used is counted after. */
 const TRANSLATE_UPFRONT = 3;
 
@@ -332,18 +338,25 @@ interface QwenAnswer {
 async function aiTranslate(request: Request, env: Env): Promise<Response> {
   const { stub, secret: s, id } = bearer(request, env);
   if (!env.AI) throw new CloudError(503, 'Translation is not set up on the sync server.', 'no_model');
-  const parsed = parseTranslateBody(await readJson(request, 16384));
+  const body = await readJson(request, 16384);
+  const parsed = parseTranslateBody(body);
   if (!parsed.ok) throw new CloudError(parsed.status, parsed.message, 'bad_request');
   const req = parsed.request;
+  const ahead = body.ahead === true;
   if (req.text.length > ACCOUNT_TEXT) throw new CloudError(413, 'That passage is too long to translate at once. Select a shorter one.', 'too_long');
   const gate = await call(env, stub, 'ai-start', {}, s);
   if (!gate.ok) return gate;
   const { owner } = await gate.json() as { owner?: boolean };
   const days = (n: number, max = (m: number) => m): Take[] => [
-    { name: `translate-account:${id}`, n, max: max(owner ? TRANSLATE_NEURONS : TRANSLATE_SHARE_NEURONS) },
+    ...(ahead ? [
+      { name: `translate-ahead-account:${id}`, n, max: max(owner ? TRANSLATE_AHEAD_NEURONS : TRANSLATE_SHARE_NEURONS) },
+      { name: 'translate-ahead', n, max: max(TRANSLATE_AHEAD_NEURONS) },
+    ] : [{ name: `translate-account:${id}`, n, max: max(owner ? TRANSLATE_NEURONS : TRANSLATE_SHARE_NEURONS) }]),
     { name: 'translate', n, max: max(TRANSLATE_NEURONS) },
   ];
   if (!await takeShared(env, days(TRANSLATE_UPFRONT))) {
+    // A code of its own: the app stops saving ahead until tomorrow and goes on translating what is tapped.
+    if (ahead) throw new CloudError(429, 'Today’s free translations for saving ahead are used up. They come back at midnight (UTC).', 'ahead_limit');
     throw new CloudError(429, 'Today’s free translations are used up. They come back at midnight (UTC).', 'daily_limit');
   }
   const ai = env.AI;

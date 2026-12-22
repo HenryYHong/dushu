@@ -4,7 +4,7 @@
 //
 // A database of its own, not a table of the library's: the library's version stays as it is (a page from before this one would
 // refuse a newer database), and losing these loses nothing that cannot be made again. Nothing here is synced or backed up. Rows
-// are found by the text itself, so a book deleted and added again, or a sentence met in two books, finds its translation.
+// are found by the text itself, so a sentence met in two books finds its translation. Deleting a book deletes the ones made in it.
 import type { LangId } from '../lang/types';
 import type { TranslatorId } from '../types';
 
@@ -41,14 +41,27 @@ function hash(text: string): string {
 }
 
 /**
+ * The key a text with 著 in it had until December 2026, by the one it has now: a translation saved under the old one is still
+ * found (savedTranslation, savedAmong). A key is a hash, so the old one can only be made here, where the text is.
+ */
+const keyBefore = new Map<string, string>();
+
+/**
  * A text's key: the book's language, the language translated into, and the text with its spacing evened out (a line break or an
  * indent never makes it another text). `simplify`: Chinese is found in either script, so a page switched to traditional keeps
- * the translations saved in simplified.
+ * the translations saved in simplified. That page writes 着 for the book's 著 (ui/reader/shown.ts), which the tables behind
+ * `simplify` leave alone, so the key takes every 著 as 着.
  */
 export function translationKey(lang: LangId, to: string, text: string, simplify?: (text: string) => string): string {
   const spaced = lang !== 'zh' && lang !== 'ja';
   const plain = text.normalize('NFC').replace(/\s+/g, spaced ? ' ' : '').trim();
-  return `${lang}|${to}|${hash(simplify ? simplify(plain) : plain)}`;
+  const keyOf = (t: string) => `${lang}|${to}|${hash(t)}`;
+  if (!simplify) return keyOf(plain);
+  const simple = simplify(plain);
+  if (!simple.includes('著')) return keyOf(simple);
+  const key = keyOf(simple.replace(/著/g, '着'));
+  keyBefore.set(key, keyOf(simple));
+  return key;
 }
 
 let opening: Promise<IDBDatabase | null> | null = null;
@@ -85,8 +98,10 @@ async function run<T>(mode: IDBTransactionMode, work: (table: IDBObjectStore) =>
 }
 
 /** The translation kept for a key, or null (none, or the browser would not say). */
-export function savedTranslation(key: string): Promise<SavedTranslation | null> {
-  return run<SavedTranslation | undefined>('readonly', (t) => t.get(key) as IDBRequest<SavedTranslation | undefined>, undefined).then((v) => v ?? null, () => null);
+export async function savedTranslation(key: string): Promise<SavedTranslation | null> {
+  const at = (k: string) => run<SavedTranslation | undefined>('readonly', (t) => t.get(k) as IDBRequest<SavedTranslation | undefined>, undefined).then((v) => v ?? null, () => null);
+  const before = keyBefore.get(key);
+  return await at(key) ?? (before ? at(before) : null);
 }
 
 /** Which of `keys` have a translation kept. */
@@ -97,9 +112,13 @@ export async function savedAmong(keys: readonly string[]): Promise<Set<string>> 
   await new Promise<void>((resolve) => {
     const tx = db.transaction(TABLE, 'readonly');
     const table = tx.objectStore(TABLE);
+    const look = (key: string, as: string, missing?: () => void) => {
+      const req = table.getKey(as);
+      req.onsuccess = () => { if (req.result !== undefined) found.add(key); else missing?.(); };
+    };
     for (const key of new Set(keys)) {
-      const req = table.getKey(key);
-      req.onsuccess = () => { if (req.result !== undefined) found.add(key); };
+      const before = keyBefore.get(key);
+      look(key, key, before ? () => look(key, before) : undefined);
     }
     tx.oncomplete = tx.onerror = tx.onabort = () => resolve();
   });
@@ -134,6 +153,11 @@ export async function savedCounts(lang: LangId): Promise<{ texts: number; books:
 }
 
 const ofLang = (lang: LangId) => IDBKeyRange.bound(`${lang}|`, `${lang}|\uffff`);
+
+/** Whether any translation is filed under a book: deleting the book deletes them. */
+export function hasBookTranslations(bookId: string): Promise<boolean> {
+  return run<number>('readonly', (t) => t.index('book').count(IDBKeyRange.only(bookId)), 0).then((n) => n > 0, () => false);
+}
 
 /** Forgets a deleted book's translations. */
 export function forgetBookTranslations(bookId: string): Promise<void> {

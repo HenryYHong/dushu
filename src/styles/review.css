@@ -85,15 +85,24 @@ body[data-route='review'] #screen { overflow-x: clip; }
 .rev-grade-good .rev-grade-label { color: color-mix(in srgb, var(--ok) 85%, var(--text)); }
 .rev-grade-easy .rev-grade-label { color: var(--ink); }
 
+/* Undo and "I know this word" (review.ts tools): plain words under the main buttons, Undo at the left and the other at the right,
+   so neither moves when Undo comes or goes. */
+.rev-tools { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); margin-top: var(--space-3); }
+.rev-tools .btn { color: var(--text-2); font-weight: 500; }
+.rev-know { margin-left: auto; }
+
 .rev-summary { padding: var(--space-7) var(--space-5); text-align: center; }
 .rev-empty.card { padding: var(--space-5) 0; background: none; box-shadow: none; }
 .rev-summary-title { margin: 0 0 var(--space-2); font: 400 30px/1.2 var(--font-display); letter-spacing: -0.01em; }
 .rev-empty-title { margin: 0 0 var(--space-2); font: 400 22px/1.25 var(--font-display); }
+/* Focused when the summary comes up, for screen readers and the keyboard: no ring, as on the card. */
+.rev-summary-title:focus { outline: none; }
 .rev-summary { border-radius: var(--radius-l); }
 .rev-empty p { color: var(--text-2); margin: 0 0 var(--space-4); }
 .rev-empty-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: 0 0 var(--space-3); }
 .rev-empty p.rev-practice-note { margin: 0; font-size: 13px; color: var(--text-3); }
-.rev-stats { display: grid; grid-template-columns: repeat(5, 1fr); gap: var(--space-2); margin: var(--space-5) 0; }
+/* Three tiles with the simple buttons, five with Anki's: either fills the row. */
+.rev-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: var(--space-2); margin: var(--space-5) 0; }
 .rev-stat { position: relative; padding: var(--space-3) 4px; border-radius: var(--radius-s); background: var(--wash); }
 .rev-stat-value { font: 400 28px/1.1 var(--font-display); font-variant-numeric: tabular-nums; }
 .rev-stat-label { font-size: 12px; color: var(--text-3); }

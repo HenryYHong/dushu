@@ -1796,7 +1796,6 @@
   "one": "{n} mot connu",
   "other": "{n} mots connus"
  },
- "{n} left": "Reste : {n}",
  "{n} matches of {total}": {
   "many": "{n} résultats sur {total}",
   "one": "{n} résultat sur {total}",
@@ -2576,5 +2575,24 @@
  "{provider}, saved": "{provider}, enregistrée",
  "{texts} saved, from {books}.": "Enregistré : {texts}, tirés de {books}.",
  "“{title}” is being translated now: {done} of {total} paragraphs. This book can go next.": "« {title} » est en cours de traduction : {done} paragraphes sur {total}. Ce livre pourra passer ensuite.",
- "To have sentences translated there too, open a book’s menu in the library before you go and choose Save translations.": "Pour avoir aussi les phrases traduites sur place, ouvrez avant de partir le menu d’un livre dans la bibliothèque et choisissez Enregistrer les traductions."
+ "To have sentences translated there too, open a book’s menu in the library before you go and choose Save translations.": "Pour avoir aussi les phrases traduites sur place, ouvrez avant de partir le menu d’un livre dans la bibliothèque et choisissez Enregistrer les traductions.",
+ "A day’s free allowance covers about {n} of these paragraphs. What is done is kept, and you can go on the next day.": "Le quota gratuit d’une journée couvre environ {n} de ces paragraphes. Ce qui est fait est conservé, et vous pourrez continuer le lendemain.",
+ "Cards": "Cartes",
+ "Choose words with the arrow keys": "Choisir des mots avec les touches fléchées",
+ "Fill the gap": "Compléter la phrase",
+ "It covers this language only. Your reading streak is kept by signing in.": "Elle ne couvre que cette langue. Votre série de lecture est conservée si vous vous connectez.",
+ "Its saved translations are deleted too.": "Ses traductions enregistrées sont supprimées aussi.",
+ "Not quite. It’s {word}.": "Pas tout à fait. C’est {word}.",
+ "Right [answer]": "Correct",
+ "Stroke order for this character needs the internet.": "L’ordre des traits de ce caractère nécessite internet.",
+ "This device may be out of space. Free some up, then press again.": "Cet appareil manque peut-être d’espace. Libérez-en un peu, puis appuyez de nouveau.",
+ "Today’s free translations are used up. They come back at {time}.": "Les traductions gratuites du jour sont épuisées. Elles reviennent à {time}.",
+ "Waiting for the connection. {done} of {total} paragraphs are saved, and it goes on by itself.": "En attente de la connexion. {done} paragraphes sur {total} sont enregistrés, et la suite se fera toute seule.",
+ "blank [the gap in a sentence]": "blanc",
+ "{n} to see again": {
+  "many": "{n} à revoir",
+  "one": "{n} à revoir",
+  "other": "{n} à revoir"
+ },
+ "LinguPengu is for reading real books in {language}.": "LinguPengu sert à lire de vrais livres en {language}."
 }

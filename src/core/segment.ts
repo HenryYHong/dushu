@@ -194,7 +194,12 @@ const CUT_IN_CONTEXT: ReadonlyMap<string, CutRule | CutRule[]> = new Map(Object.
   人生: { before: '活' },
   四大: { before: '步' },
   当红: { before: '门門' }, 當紅: { before: '门門' },
-  分开: { after: '十' }, 分開: { after: '十' },
+  // (八点三十二分开 too; not after 一: 一分开 is "as soon as they part".)
+  分开: { after: '十二三四五六七八九' }, 分開: { after: '十二三四五六七八九' },
+  // 用车二乘，一乘载天子 (one of them carried): the measure word 乘, not 乘载 "to carry passengers".
+  乘载: { after: NUMERAL_CHARS }, 乘載: { after: NUMERAL_CHARS },
+  // 跌到头破血出 (fell until his head broke): 头 goes with 破, not 到头 "to the end".
+  到头: { before: '破' }, 到頭: { before: '破' },
   外长: { after: '物之门門世方天海塞城屋窗' }, 外長: { after: '物之门門世方天海塞城屋窗' },
   继子: { before: '荫蔭' }, 繼子: { before: '荫蔭' },
   柳枝: { after: '岸', before: '条條' },
@@ -746,6 +751,9 @@ function contextScore(text: string, pos: number, end: number, a: number, b: numb
   if ((w === '马上' || w === '馬上') && onHorseback(text, pos, end, a, b)) return -CUT;
   // 袍上马上，(on robes and horses): not 上马 "to mount" when the clause ends on the 上 after it.
   if ((w === '上马' || w === '上馬') && next === '上' && end + 1 === b && onHorseback(text, end - 1, end + 1, a, b)) return -CUT;
+  // 三四乘车, 雇了一乘车 (so many carriages): 乘 is the measure word. 周二乘车去, 我一乘车就头晕 (to ride) stay.
+  if ((w === '乘车' || w === '乘車')
+    && /(^|[^周週期拜初第])[二两兩三四五六七八九十百千数數几幾][余餘]?$|[了有雇僱叫备備]一$/.test(text.slice(Math.max(a, pos - 3), pos))) return -CUT;
   // 挥着手, 闭着眼, 靠着火: 着 after a verb is the aspect particle. 着想 without 为/替 (想着想着, 坐着想) too.
   if (c0 === '着' || c0 === '著') {
     if ('手眼地火'.includes(c1) && VERBS_BEFORE_ZHE.includes(prev)) return -CUT;

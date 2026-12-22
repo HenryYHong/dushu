@@ -2,7 +2,7 @@
 import { formatSyllable, toneOf } from '../../core/pinyin';
 import type { AppContext, Dictionary, PinyinStyle, Settings, VocabItem } from '../../types';
 import { h } from '../dom';
-import { excerpt, splitContext } from './model';
+import { excerpt, splitContext, type WordPlace } from './model';
 import { isChinese, lang, langId } from '../../lang/active';
 import { savedTranslation, translationKey } from '../../core/savedTranslations';
 import { translateTarget } from '../../translate';
@@ -30,10 +30,11 @@ export function pinyinEl(numbered: string, style: PinyinStyle, toneColors: boole
 
 /**
  * A context sentence with the saved word in bold (or marked), shortened around the word. `key`, a saved word's id, finds
- * the word in a form other than its dictionary one (vivía for vivir) when none of `words` is in the sentence.
+ * the word in a form other than its dictionary one (vivía for vivir) when none of `words` is in the sentence. `place`
+ * (placeOf) says which one is meant when the sentence has the word twice.
  */
-export function contextEl(sentence: string, words: string[], tag: 'b' | 'mark' = 'b', max = 80, key?: string): HTMLElement {
-  const parts = splitContext(sentence, words, key);
+export function contextEl(sentence: string, words: string[], tag: 'b' | 'mark' = 'b', max = 80, key?: string, place?: WordPlace): HTMLElement {
+  const parts = splitContext(sentence, words, key, place);
   if (!parts) {
     if ([...sentence].length <= max) return h('span', null, sentence);
     const cut = excerpt({ before: '', match: '', after: sentence }, max);
@@ -41,6 +42,11 @@ export function contextEl(sentence: string, words: string[], tag: 'b' | 'mark' =
   }
   const p = excerpt(parts, max);
   return h('span', null, p.before, h(tag, null, p.match), p.after);
+}
+
+/** Where a saved or looked-up word stood in its sentence, as far as it is known (contextEl). */
+export function placeOf(ctx: Pick<AppContext, 'dictSync'>, it: Pick<VocabItem, 'pinyin' | 'context'>): WordPlace {
+  return { at: it.context?.at, reading: it.pinyin, dict: ctx.dictSync() };
 }
 
 /**

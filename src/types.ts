@@ -281,7 +281,8 @@ export interface VocabItem {
   pinyin: string;
   /** Short gloss shown on cards (first 2–3 definitions). */
   gloss: string;
-  context?: { sentence: string; bookId?: string; bookTitle?: string; chapter?: number };
+  /** `at`: where the word stands in the sentence (UTF-16 offset), so a word that is in it twice is marked at the place it was met. */
+  context?: { sentence: string; at?: number; bookId?: string; bookTitle?: string; chapter?: number };
   addedAt: number;
   srs: SrsState;
 }
@@ -598,6 +599,12 @@ export interface Store {
     review(id: string, grade: Grade, now: number): Promise<VocabItem>;
     logs(): Promise<ReviewLog[]>;
   };
+  /**
+   * Takes back a review made here: the word has its schedule from before it again (`before`; null when that answer saved the
+   * word, which then goes), and the answer leaves the log. False, with nothing changed, when the word is no longer as that
+   * review left it (`after`): it was reviewed or removed since, in another tab or on another device, and the later change stands.
+   */
+  undoReview(after: VocabItem, before: SrsState | null): Promise<boolean>;
   known: {
     /** Synchronous; accepts simplified or traditional. */
     has(word: string): boolean;

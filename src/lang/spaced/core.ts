@@ -32,6 +32,12 @@ export interface SpacedLang {
   /** English: the language has ipa.tsv.gz, how its words are said, for the word card. */
   pronunciations?: boolean;
   /**
+   * The language has prior.tsv.gz (every one but English) or levels.tsv.gz (English). A file the language does not have is never
+   * asked for: the engine waits for the answer, and on Wi-Fi with no internet none comes, so no book opened.
+   */
+  prior?: boolean;
+  levels?: boolean;
+  /**
    * English: a hyphened word whose pieces joined are one word of the dictionary is that word, as older books spell it (to-day,
    * to-morrow, sand-bank): kept whole, and read through `respell`, which drops the hyphens.
    */
@@ -2851,11 +2857,11 @@ export async function loadSpacedEngine(lang: SpacedLang, baseUrl: string, opts?:
   const entriesP = get('entries.tsv.gz').then(gunzip);
   const formsP = get('forms.tsv.gz').then(gunzip);
   const metaP = get('meta.json').then((b) => new TextDecoder().decode(b)).catch(() => '{}');
-  const priorP = get('prior.tsv.gz').then(gunzip).catch(() => '');
+  const priorP = lang.prior ? get('prior.tsv.gz').then(gunzip).catch(() => '') : '';
   // Fixed phrases are optional: a language without the file reads word by word.
   const phrasesP = get('phrases.tsv.gz').then(gunzip).catch(() => '');
-  // Levels of its own are optional too (English): without the file, levels follow the frequency rank.
-  const levelsP = get('levels.tsv.gz').then(gunzip).catch(() => '');
+  // Levels of its own (English): without them, levels follow the frequency rank.
+  const levelsP = lang.levels ? get('levels.tsv.gz').then(gunzip).catch(() => '') : '';
   for (const p of [entriesP, formsP]) p.catch(() => {});
   const data = new Data();
   data.parseForms(await formsP);

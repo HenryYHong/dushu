@@ -2,9 +2,9 @@
 // the key a Cloudflare secret) or the Mac (scripts/claude-bridge.ts, the key in a file) builds the prompt and streams the answer
 // back, the same way (src/translate/claudeServer.ts). A device signed in uses the account, so Claude works anywhere; one that
 // is not uses the Mac. This module is the client of both and their availability check.
-import { timeLimit } from '../core/timeLimit';
+import { quietLimit, timeLimit } from '../core/timeLimit';
 import { bridgeFetch, hasMacBridge } from '../core/macBridge';
-import { CLOUD_EVENT, REACH_TIMEOUT_MS, cloudDown, cloudFetch, cloudSession } from '../core/cloud';
+import { CLOUD_EVENT, QUESTION_MS, cloudDown, cloudFetch, cloudSession, inTime, missed } from '../core/cloud';
 import type { Settings, TranslateRequest, Translator } from '../types';
 import { CLAUDE_LIMITS, DEFAULT_CLAUDE_MODEL } from './claudePrompts';
 import { langId } from '../lang/active';
@@ -55,14 +55,18 @@ const viaAccount = () => !!cloudSession();
 export const hasClaudeRoute = (): boolean => viaAccount() || hasMacBridge();
 const STATUS_TTL = 8000;
 const BLOCK_MS = 60000;
+/** The longest wait with nothing coming, before the answer starts and between two pieces of it. */
+export const CLAUDE_QUIET_MS = 45_000;
 
 let cached: { at: number; value: ClaudeStatus } | null = null;
 let blocked: { until: number } | null = null;
+let resetAt = 0;
 
-/** Forget what was learned (tests, and after the Mac connection changes). */
-export function resetClaudeStatus(): void { cached = null; blocked = null; }
-// Signing in or out changes where Claude goes.
+/** Forget what was learned (tests, trying again, and after the Mac connection changes). */
+export function resetClaudeStatus(): void { cached = null; blocked = null; resetAt = Date.now(); }
+// Signing in or out changes where Claude goes, and the connection coming back ends a block for having had none.
 globalThis.addEventListener?.(CLOUD_EVENT, resetClaudeStatus);
+globalThis.addEventListener?.('online', resetClaudeStatus);
 
 /** What the Mac says about Claude: reachable, key configured, today's use. Cached for a few seconds. */
 export async function fetchClaudeStatus(opts: { signal?: AbortSignal; force?: boolean } & ClaudeDeps = {}): Promise<ClaudeStatus> {
@@ -72,34 +76,44 @@ export async function fetchClaudeStatus(opts: { signal?: AbortSignal; force?: bo
   if (!opts.force && cached && Date.now() - cached.at < STATUS_TTL) return cached.value;
   // The account's server did not answer a moment ago (a plane's Wi-Fi with no internet): not asked again on every tap.
   if (!opts.force && !opts.fetch && viaAccount() && cloudDown()) return DOWN;
-  const call = opts.fetch ?? claudeFetch;
-  let value: ClaudeStatus;
+  const account = viaAccount();
+  const since = resetAt;
+  // Kept, unless everything was forgotten while it was asked (another account, trying again).
+  const keep = (value: ClaudeStatus): ClaudeStatus => {
+    if (since === resetAt) cached = { at: Date.now(), value };
+    return value;
+  };
+  const asked = askStatus(opts.fetch ?? claudeFetch, timeLimit(account ? QUESTION_MS : 2500, opts.signal));
+  let value: ClaudeStatus | null;
   try {
-    const signal = timeLimit(viaAccount() ? REACH_TIMEOUT_MS : 2500, opts.signal);
-    const response = await call('/api/claude/status', { signal });
-    if (response.status === 401) value = { ...DOWN, reachable: true, denied: true, problem: tt('This device is signed out of sync. Sign in again to use Claude.') };
-    else if (response.status === 403) value = { ...DOWN, reachable: true, denied: true, problem: tt(MAC_DENIED) };
-    else if (!response.ok) value = DOWN;
-    else {
-      const data = await response.json() as Record<string, any>;
-      const configured = data.configured === true;
-      value = {
-        reachable: true, denied: false, configured,
-        ready: configured && data.limitReached !== true && !(blocked && Date.now() < blocked.until),
-        problem: typeof data.problem === 'string' ? data.problem : undefined,
-        ...(data.ownerOnly === true ? { ownerOnly: true } : {}),
-        warning: typeof data.warning === 'string' ? data.warning : undefined,
-        limitMessage: typeof data.limitMessage === 'string' ? data.limitMessage : undefined,
-        usage: data.usage && typeof data.usage === 'object' ? data.usage : undefined,
-        limits: data.limits && typeof data.limits === 'object' ? data.limits : undefined,
-      };
-    }
+    // The account's server is waited for a few seconds only, but its answer is kept however late it comes, so the next tap has it.
+    value = account ? await inTime(asked) : await asked;
+    if (!value) void asked.then(keep, () => {});
   } catch (e) {
-    if ((e as { name?: string })?.name === 'AbortError' && opts.signal?.aborted) throw e;
-    value = DOWN;
+    if (opts.signal?.aborted) throw e;
+    value = null;
   }
-  cached = { at: Date.now(), value };
-  return value;
+  return keep(value ?? DOWN);
+}
+
+/** One request for the status. Rejects when there is no answer. */
+async function askStatus(call: NonNullable<ClaudeDeps['fetch']>, signal: AbortSignal): Promise<ClaudeStatus> {
+  const response = await call('/api/claude/status', { signal });
+  if (response.status === 401) return { ...DOWN, reachable: true, denied: true, problem: tt('This device is signed out of sync. Sign in again to use Claude.') };
+  if (response.status === 403) return { ...DOWN, reachable: true, denied: true, problem: tt(MAC_DENIED) };
+  if (!response.ok) return DOWN;
+  const data = await response.json() as Record<string, any>;
+  const configured = data.configured === true;
+  return {
+    reachable: true, denied: false, configured,
+    ready: configured && data.limitReached !== true && !(blocked && Date.now() < blocked.until),
+    problem: typeof data.problem === 'string' ? data.problem : undefined,
+    ...(data.ownerOnly === true ? { ownerOnly: true } : {}),
+    warning: typeof data.warning === 'string' ? data.warning : undefined,
+    limitMessage: typeof data.limitMessage === 'string' ? data.limitMessage : undefined,
+    usage: data.usage && typeof data.usage === 'object' ? data.usage : undefined,
+    limits: data.limits && typeof data.limits === 'object' ? data.limits : undefined,
+  };
 }
 
 /**
@@ -126,7 +140,8 @@ class ClaudeError extends Error {
   constructor(message: string, readonly code: string) { super(message); this.name = 'ClaudeError'; }
 }
 
-async function readLines(response: Response, onLine: (line: string) => void): Promise<void> {
+/** Each line of the answer as it comes; `heard` is told of every piece. */
+async function readLines(response: Response, heard: () => void, onLine: (line: string) => void): Promise<void> {
   if (!response.body) {
     for (const line of (await response.text()).split('\n')) if (line.trim()) onLine(line);
     return;
@@ -137,6 +152,7 @@ async function readLines(response: Response, onLine: (line: string) => void): Pr
   try {
     for (;;) {
       const { done, value } = await reader.read();
+      heard();
       pending += done ? decoder.decode() : decoder.decode(value, { stream: true });
       let end: number;
       while ((end = pending.indexOf('\n')) >= 0) {
@@ -174,22 +190,33 @@ export function createClaudeTranslator(
       if (!bridge()) throw new Error(tt('Sign in, or connect this device to your Mac, in Settings to use Claude.'));
       if (req.text.trim().length > CLAUDE_LIMITS.text) throw new Error(tt('That passage is too long for one request. Select a shorter one.'));
       if (opts?.signal?.aborted) throw new DOMException('Translation canceled', 'AbortError');
+      const quiet = quietLimit(CLAUDE_QUIET_MS, opts?.signal);
+      // No answer, or one that stopped coming. Automatic leaves Claude alone for a while, unless this request is from before
+      // the reader tried again or, on the account, before the server answered another one (cloud.ts).
+      const unreachable = (): Error => {
+        const account = where() === 'account';
+        if (account) missed(quiet.since);
+        if (quiet.since >= resetAt && (!account || cloudDown())) noteFailure('unreachable');
+        return new Error(tt(account ? NETWORK_ACCOUNT : NETWORK));
+      };
       let response: Response;
       try {
         response = await call('/api/claude/translate', {
-          method: 'POST', signal: opts?.signal,
+          method: 'POST', signal: quiet.signal,
           headers: { 'Content-Type': 'application/json' },
           // `to` only for a language other than English, so a request into English is the one the Mac has always had.
           body: JSON.stringify({ text: req.text, context: req.context, mode: req.mode, terms: req.terms, ...(source() === 'zh' ? {} : { lang: source() }),
             ...targetField(req.to, source()), model: settings.claudeModel || DEFAULT_CLAUDE_MODEL }),
         });
+        quiet.heard();
       } catch (e) {
-        if ((e as { name?: string })?.name === 'AbortError') throw e;
-        noteFailure('unreachable');
-        throw new Error(tt(where() === 'account' ? NETWORK_ACCOUNT : NETWORK));
+        quiet.end();
+        if (opts?.signal?.aborted) throw e;
+        throw unreachable();
       }
       if (!response.ok) {
         const data = await response.json().catch(() => null) as { error?: string; code?: string } | null;
+        quiet.end();
         if (response.status === 401) {
           noteFailure('denied');
           throw new Error(tt('This device is signed out of sync. Sign in again in Settings to use Claude.'));
@@ -211,7 +238,7 @@ export function createClaudeTranslator(
       let finished = false;
       let into: unknown;
       try {
-        await readLines(response, line => {
+        await readLines(response, quiet.heard, line => {
           let event: { type?: string; text?: string; stop?: string | null; message?: string; code?: string; to?: unknown };
           try { event = JSON.parse(line); } catch { return; }
           if (event.type === 'text' && typeof event.text === 'string') { text += event.text; opts?.onDelta?.(text); }
@@ -220,9 +247,10 @@ export function createClaudeTranslator(
         });
       } catch (e) {
         if (e instanceof ClaudeError) { noteFailure(e.code); throw e; }
-        if ((e as { name?: string })?.name === 'AbortError') throw e;
+        if (opts?.signal?.aborted) throw e;
+        if (quiet.signal.aborted) throw unreachable();
         throw new Error(tt('The connection to your Mac ended before Claude finished. Try again.'));
-      }
+      } finally { quiet.end(); }
       if (!finished) throw new Error(tt('The connection to your Mac ended before Claude finished. Try again.'));
       if (!text.trim()) throw new Error(tt('Claude sent back an empty answer. Try again.'));
       const answered = answeredInto(req.to, into, source());

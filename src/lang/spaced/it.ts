@@ -9,6 +9,7 @@ const CLITIC_START = /^(?:m|t|s|c|v|n|l)/;
 export const ITALIAN: SpacedLang = {
   id: 'it',
   script: 'latin',
+  prior: true,
   finalApostrophe: true,
   elisions: ["l'", "un'", "dell'", "all'", "dall'", "nell'", "sull'", "coll'", "quell'", "bell'", "sant'", "quest'", "d'", "c'",
     "m'", "t'", "s'", "v'", "n'", "gl'", "tutt'", "senz'", "com'", "dov'", "anch'", "cos'", "ch'", "mezz'", "buon'", "nessun'",

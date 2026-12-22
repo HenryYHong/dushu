@@ -1796,7 +1796,6 @@
   "many": "{n} palavras conhecidas",
   "other": "{n} palavras conhecidas"
  },
- "{n} left": "Restantes: {n}",
  "{n} matches of {total}": {
   "one": "{n} resultado de {total}",
   "many": "{n} resultados de {total}",
@@ -2576,5 +2575,24 @@
  "{provider}, saved": "{provider}, salva",
  "{texts} saved, from {books}.": "Salvo: {texts}, de {books}.",
  "“{title}” is being translated now: {done} of {total} paragraphs. This book can go next.": "“{title}” está sendo traduzido agora: {done} de {total} parágrafos. Este livro pode ser o próximo.",
- "To have sentences translated there too, open a book’s menu in the library before you go and choose Save translations.": "Para ter também as frases traduzidas lá, antes de sair abra o menu de um livro na biblioteca e escolha Salvar traduções."
+ "To have sentences translated there too, open a book’s menu in the library before you go and choose Save translations.": "Para ter também as frases traduzidas lá, antes de sair abra o menu de um livro na biblioteca e escolha Salvar traduções.",
+ "A day’s free allowance covers about {n} of these paragraphs. What is done is kept, and you can go on the next day.": "A cota gratuita de um dia dá para cerca de {n} destes parágrafos. O que já foi feito fica guardado, e você pode continuar no dia seguinte.",
+ "Cards": "Cartões",
+ "Choose words with the arrow keys": "Escolher palavras com as setas do teclado",
+ "Fill the gap": "Preencher a lacuna",
+ "It covers this language only. Your reading streak is kept by signing in.": "Inclui só este idioma. Sua sequência de leitura fica guardada se você entrar na conta.",
+ "Its saved translations are deleted too.": "As traduções salvas dele também são excluídas.",
+ "Not quite. It’s {word}.": "Quase. É {word}.",
+ "Right [answer]": "Certo",
+ "Stroke order for this character needs the internet.": "A ordem dos traços deste caractere precisa de internet.",
+ "This device may be out of space. Free some up, then press again.": "Este dispositivo pode estar sem espaço. Libere um pouco e toque de novo.",
+ "Today’s free translations are used up. They come back at {time}.": "As traduções gratuitas de hoje acabaram. Elas voltam às {time}.",
+ "Waiting for the connection. {done} of {total} paragraphs are saved, and it goes on by itself.": "Aguardando a conexão. {done} de {total} parágrafos estão salvos, e o resto continua sozinho.",
+ "blank [the gap in a sentence]": "lacuna",
+ "{n} to see again": {
+  "one": "{n} para rever",
+  "many": "{n} para rever",
+  "other": "{n} para rever"
+ },
+ "LinguPengu is for reading real books in {language}.": "O LinguPengu é para ler livros de verdade em {language}."
 }

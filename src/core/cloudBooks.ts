@@ -16,6 +16,7 @@ import type { Block, BookMeta, Chapter, ImportedBook, Store } from '../types';
 import { Archive } from '../import/zip';
 import { bytesOf } from '../store';
 import { accountMark, cloudBase, cloudFetch, cloudSession } from './cloud';
+import { timeLimit } from './timeLimit';
 import { bookKey, langPrefix, olderKeys } from './syncKeys';
 import { syncEnabled } from './sync';
 import { withBookLock } from './bookLock';
@@ -317,7 +318,7 @@ export function syncBooks(store: Store): Promise<{ added: BookMeta[]; uploaded: 
     try {
       const removed = list(REMOVED_KEY);
       // Removals that did not reach the account before.
-      for (const key of removed) await cloudFetch(`/books?key=${encodeURIComponent(keyThere(key))}`, { method: 'DELETE' })?.catch(() => {});
+      for (const key of removed) await cloudFetch(`/books?key=${encodeURIComponent(keyThere(key))}`, { method: 'DELETE', signal: timeLimit(20_000) })?.catch(() => {});
       const inAccount = await accountBooks();
       // Read in the book lock: a book being added from the Mac this moment is seen whole, with its mark.
       const local = await withBookLock(() => store.books.list());

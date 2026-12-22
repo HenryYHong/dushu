@@ -79,7 +79,10 @@ export interface Pager {
   dropNeighbors(): void;
   view(): ChapterView | null;
   chapterIndex(): number;
+  /** The top of the pages on show. */
   anchor(): Anchor | null;
+  /** Where the reader is: the place opened, or kept through a reflow, until a page is turned; then the top of the pages on show. */
+  place(): Anchor | null;
   /**
    * The text on the pages on show: from the top of the spread to the top of the next one (`end` null: to the chapter's end).
    * Null while a page is turning or the chapter is being set.
@@ -1296,6 +1299,8 @@ export function createPager(o: PagerOptions): Pager {
       } else if (!(await advanceUntil(l, pageFinal(2 * geom.per), alive))) return;
       setMeasuring(false);
       setCurrent(l, sp, true);
+      // On this screen the page may start well before the place it was opened at: that place is where the reader is.
+      intent = anchor;
       startPump();
     } finally {
       window.clearTimeout(showTimer);
@@ -1543,7 +1548,10 @@ export function createPager(o: PagerOptions): Pager {
     const start = book.chapterOffsets[cur.index] ?? 0;
     const end = book.chapterOffsets[cur.index + 1] ?? book.charCount;
     // By spread: the first spread is 0 (a book just opened is not half read) and the last is 1.
-    const frac = chapterFraction(spread, spreadCount(cur.pages, geom.per));
+    const total = spreadCount(cur.pages, geom.per);
+    // A last chapter of one page is read once it is on show: at 0 the book would never be finished.
+    const onePageEnd = total === 1 && cur.done && cur.index > 0 && cur.index === book.chapterCount - 1;
+    const frac = onePageEnd ? 1 : chapterFraction(spread, total);
     return book.charCount > 0 ? clamp((start + (end - start) * frac) / book.charCount, 0, 1) : 0;
   }
 
@@ -1581,6 +1589,7 @@ export function createPager(o: PagerOptions): Pager {
     view: () => cur?.view ?? null,
     chapterIndex: () => cur?.index ?? 0,
     anchor: currentAnchor,
+    place: () => intent ?? currentAnchor(),
     shownRange,
     percent,
     reveal(block, offset, turnTo) {

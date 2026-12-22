@@ -170,8 +170,9 @@ export function cloudFetch(path: string, init: RequestInit = {}): Promise<Respon
   const s = cloudSession();
   const base = cloudBase();
   if (!s || !base) return null;
+  const at = Date.now();
   const sent = fetch(`${base}${path}`, { ...init, credentials: 'omit', headers: { ...(init.headers as Record<string, string> | undefined), Authorization: `Bearer ${s.token}` } });
-  sent.then(heard, notHeard);
+  sent.then(heard, (e) => notHeard(e, at, init.signal));
   return sent;
 }
 
@@ -185,18 +186,34 @@ export function cloudFetch(path: string, init: RequestInit = {}): Promise<Respon
 export const DOWN_MS = 30_000;
 /** How long one answer counts as "it can be reached", with no question of its own. */
 const UP_MS = 120_000;
-/** How long the question waits. */
+/** How long the one asking a small question waits for its answer; on a line known to be slow, longer (inTime). */
 export const REACH_TIMEOUT_MS = 4000;
+/** How long the question itself goes on: an answer that comes late still says that the server is there. */
+export const QUESTION_MS = 15_000;
 let heardAt = 0;
 let missedAt = 0;
+let resetAt = 0;
 let asking: Promise<boolean> | null = null;
+/** How long the last small question that was answered took. */
+let took = 0;
 
 function heard(): void { heardAt = Date.now(); missedAt = 0; }
-/** A request that got no answer. One the app itself stopped (Stop, another word tapped) says nothing about the server. */
-function notHeard(e: unknown): void { if ((e as { name?: string } | null)?.name !== 'AbortError') missedAt = Date.now(); }
+/**
+ * What was asked at `sentAt` got no answer. One asked before the server last answered, or before the connection came back
+ * (resetReach), is old news and says nothing about now.
+ */
+export function missed(sentAt: number): void { if (sentAt >= heardAt && sentAt >= resetAt) missedAt = Date.now(); }
+/**
+ * A request that failed. One the app itself stopped (Stop, another word tapped) says nothing about the server; one that ran out
+ * of time does, and Safari calls both AbortError, so the signal's reason tells them apart.
+ */
+function notHeard(e: unknown, sentAt: number, signal?: AbortSignal | null): void {
+  const name = (x: unknown) => (x as { name?: string } | null | undefined)?.name;
+  if (name(e) !== 'AbortError' || name(signal?.reason) === 'TimeoutError') missed(sentAt);
+}
 
-/** Forget what is known (tests, and the connection coming back). */
-export function resetReach(): void { heardAt = 0; missedAt = 0; asking = null; }
+/** Forget what is known (tests, trying again, and the connection coming back). */
+export function resetReach(): void { heardAt = 0; missedAt = 0; asking = null; resetAt = Date.now(); }
 globalThis.addEventListener?.('online', resetReach);
 globalThis.addEventListener?.(CLOUD_EVENT, resetReach);
 
@@ -206,15 +223,38 @@ export function cloudDown(now = Date.now()): boolean {
   return missedAt > heardAt && now - missedAt < DOWN_MS;
 }
 
-/** Whether the sync server answers: what is known from the last two minutes, else one small question that waits 4 s at most. */
+/**
+ * The answer to a small question to the sync server, or null when it does not come within 4 s: the server then counts as out
+ * of reach until the answer comes after all. A line whose last answer took longer than that is slow, not gone, and is waited
+ * for half as long again as it took.
+ */
+export function inTime<T>(answer: Promise<T>): Promise<T | null> {
+  const sentAt = Date.now();
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => { missed(sentAt); resolve(null); }, Math.min(QUESTION_MS, Math.max(REACH_TIMEOUT_MS, took * 1.5)));
+    answer.then((a) => { took = Date.now() - sentAt; resolve(a); }, reject).finally(() => clearTimeout(timer));
+  });
+}
+
+/** Whether the sync server answers: what is known from the last two minutes, else one small question (inTime). */
 export function cloudReachable(): Promise<boolean> {
   if (cloudDown()) return Promise.resolve(false);
   if (heardAt && Date.now() - heardAt < UP_MS) return Promise.resolve(true);
   const base = cloudBase();
   if (!base) return Promise.resolve(false);
-  // no-cors: any answer at all will do, and nothing of it is read.
-  asking ??= fetch(`${base}/`, { mode: 'no-cors', credentials: 'omit', signal: AbortSignal.timeout(REACH_TIMEOUT_MS) })
-    .then(() => { heard(); return true; }, () => { missedAt = Date.now(); return false; })
-    .finally(() => { asking = null; });
+  if (!asking) {
+    const mine = ask(base).finally(() => { if (asking === mine) asking = null; });
+    asking = mine;
+  }
   return asking;
+}
+
+async function ask(base: string): Promise<boolean> {
+  const at = Date.now();
+  const signal = AbortSignal.timeout(QUESTION_MS);
+  // no-cors: any answer at all will do, and nothing of it is read.
+  const answer = fetch(`${base}/`, { mode: 'no-cors', credentials: 'omit', signal });
+  answer.then(heard, (e) => notHeard(e, at, signal));
+  // Another request may have been answered while this one waited.
+  try { return await inTime(answer) !== null || heardAt >= at; } catch { return false; }
 }

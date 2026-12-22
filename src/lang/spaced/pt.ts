@@ -8,6 +8,7 @@ import { oldSpelling, respellings } from './pt-spelling';
 export const PORTUGUESE: SpacedLang = {
   id: 'pt',
   script: 'latin',
+  prior: true,
   elisions: ["d'"],
   hyphenClitics: ['me', 'te', 'se', 'lhe', 'lhes', 'nos', 'vos', 'o', 'a', 'os', 'as', 'lo', 'la', 'los', 'las', 'no', 'na',
     'nas', 'mo', 'ma', 'mos', 'mas', 'to', 'ta', 'tos', 'tas', 'lho', 'lha', 'lhos', 'lhas', 'ei', 'ás', 'á', 'emos', 'eis',

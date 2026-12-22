@@ -42,7 +42,7 @@ export function langVocabItem(lu: WordLookup, input: { token?: { lemma?: string 
     srs: newSrs(now),
   };
   const c = input.context;
-  if (c?.sentence) item.context = { sentence: c.sentence, bookId: c.bookId, bookTitle: c.bookTitle, chapter: c.chapter };
+  if (c?.sentence) item.context = { sentence: c.sentence, at: c.at, bookId: c.bookId, bookTitle: c.bookTitle, chapter: c.chapter };
   return item;
 }
 

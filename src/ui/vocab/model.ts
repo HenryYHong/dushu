@@ -6,7 +6,9 @@ import { dayOf } from '../../core/activity';
 import { activeEngine, isChinese, lang, langId } from '../../lang/active';
 import { LANGS } from '../../lang/registry';
 import type { LangId } from '../../lang/types';
-import type { PinyinStyle, VocabItem } from '../../types';
+import type { Dictionary, PinyinStyle, Token, VocabItem } from '../../types';
+import { segment } from '../../core/segment';
+import { isWord } from '../../lang/token';
 import { num, tt, ttn } from '../../i18n';
 
 export type SortKey = 'added' | 'due' | 'pinyin';
@@ -110,46 +112,100 @@ export function dueLabel(item: VocabItem, now: number): DueLabel {
 export interface ContextParts { before: string; match: string; after: string }
 
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-/** A letter, mark or digit: what a word is made of, so "un" is not found inside "una". */
-const WORD_CHAR = '[\\p{L}\\p{M}\\p{N}]';
+/** A letter, mark or digit is what a word is made of, so "un" is not found inside "una". */
+const ENDS_IN_WORD = /[\p{L}\p{M}\p{N}]$/u;
+const STARTS_IN_WORD = /^[\p{L}\p{M}\p{N}]/u;
 
-/** Where `w` stands in `sentence` as a whole word, in any case ("La" for la), with the text as the sentence has it; null if absent. */
-function findWord(sentence: string, w: string): { at: number; text: string } | null {
-  let re: RegExp;
-  try {
-    re = new RegExp(`(?<!${WORD_CHAR})${escapeRe(w.trim()).replace(/\s+/g, '\\s+')}(?!${WORD_CHAR})`, 'iu');
-  } catch { return null; }
-  const m = re.exec(sentence);
-  return m ? { at: m.index, text: m[0] } : null;
+/**
+ * Where `w` stands in `sentence` as a whole word, in any case ("La" for la), with the text as the sentence has it; null if
+ * absent. With `at`, only the word that starts there counts. The letters are found first and what is around them looked at
+ * after: one pattern for both takes most of a millisecond to build, for every word of a list of hundreds.
+ */
+function findWord(sentence: string, w: string, at?: number): { at: number; text: string } | null {
+  const own = w.trim();
+  if (!own) return null;
+  const re = new RegExp(escapeRe(own).replace(/\s+/g, '\\s+'), at === undefined ? 'giu' : 'iuy');
+  re.lastIndex = at ?? 0;
+  for (let m = re.exec(sentence); m; m = at === undefined ? re.exec(sentence) : null) {
+    const end = m.index + m[0].length;
+    if (!ENDS_IN_WORD.test(sentence.slice(Math.max(0, m.index - 2), m.index)) && !STARTS_IN_WORD.test(sentence.slice(end, end + 2))) return { at: m.index, text: m[0] };
+    re.lastIndex = m.index + String.fromCodePoint(sentence.codePointAt(m.index)!).length;
+  }
+  return null;
 }
 
-/** Recent splits by an engine's tokens (a long Vocabulary list draws the same rows again as the search changes). */
+/** What is known of where a saved word stood in its sentence, to mark that place and not another that is spelled alike. */
+export interface WordPlace {
+  /** Its offset, when it was saved with one (VocabItem.context). */
+  at?: number;
+  /** The reading it was saved with: of the two 了 in 过不了几个月，居然收获了 the one read le, not liǎo. */
+  reading?: string;
+  /** The Chinese dictionary, to cut the sentence into words. */
+  dict?: Dictionary | null;
+}
+
+const partsAt = (sentence: string, start: number, end: number): ContextParts =>
+  ({ before: sentence.slice(0, start), match: sentence.slice(start, end), after: sentence.slice(end) });
+
+/** Recent splits by a sentence's own words (a long Vocabulary list draws the same rows again as the search changes). */
 const byToken = new Map<string, ContextParts | null>();
 
-/** The first token of `sentence` whose key is `key` (vivía for vivir, Welche for welcher), as the engine cuts it. */
-function splitByKey(sentence: string, key: string): ContextParts | null {
+/**
+ * The sentence around the word `pick` takes from its words, as the language's engine or the Chinese dictionary cuts it; null when
+ * it takes none, or while neither is loaded. `what` names the choice, so the same one is not worked out again.
+ */
+function splitByWord(sentence: string, what: string, pick: (words: Token[]) => Token | undefined, dict?: Dictionary | null): ContextParts | null {
   const engine = activeEngine();
-  if (!engine) return null;
-  const k = `${key}\u0000${sentence}`;
+  if (!engine && !(dict && isChinese())) return null;
+  const k = `${what}\u0000${sentence}`;
   const had = byToken.get(k);
   if (had !== undefined) return had;
   let out: ContextParts | null = null;
   try {
-    const t = engine.segment(sentence).find((x) => x.kind === 'word' && x.key === key);
-    if (t) out = { before: sentence.slice(0, t.start), match: sentence.slice(t.start, t.end), after: sentence.slice(t.end) };
+    const t = pick((engine ? engine.segment(sentence) : segment(sentence, dict!)).filter(isWord));
+    if (t) out = partsAt(sentence, t.start, t.end);
   } catch { /* no mark */ }
   if (byToken.size > 2000) byToken.clear();
   byToken.set(k, out);
   return out;
 }
 
+/** The sentence around the word that starts at `at`: one of `words`, or a form of the word whose key is `key`. */
+function splitAt(sentence: string, words: string[], key: string | undefined, at: number, spaced: boolean): ContextParts | null {
+  for (const w of words) {
+    if (!w) continue;
+    const text = spaced ? findWord(sentence, w, at)?.text : sentence.startsWith(w, at) ? w : undefined;
+    if (text) return partsAt(sentence, at, at + text.length);
+  }
+  return key && !isChinese() ? splitByWord(sentence, `${key} ${at}`, (ts) => ts.find((t) => t.start === at && t.key === key)) : null;
+}
+
+/** Does any of `words` stand at more than one place of the sentence, counting the places inside other words? */
+function repeats(sentence: string, words: string[]): boolean {
+  const found = new Set<number>();
+  for (const w of words) for (let i = w ? sentence.indexOf(w) : -1; i >= 0; i = sentence.indexOf(w, i + 1)) found.add(i);
+  return found.size > 1;
+}
+
 /**
- * Split a sentence around the first occurrence of the word (either script), or null if absent. With spaces between words,
- * a word is found whole and in any case, and marked as the sentence spells it. When none of `words` is there and `key` is
- * given, the sentence is cut by the language's engine and the word with that key is marked (an inflected form).
+ * Split a sentence around the word (either script), or null if absent. The place it was saved at counts first (`place.at`), if
+ * the word is still there. Without one, the first occurrence is taken; where words have no spaces between them and it occurs
+ * more than once, the first that is a word of its own with the saved reading, so 了 is not marked inside 过不了. With spaces
+ * between words, a word is found whole and in any case, and marked as the sentence spells it. When none of `words` is there and
+ * `key` is given, the sentence is cut by the language's engine and the word with that key is marked (an inflected form).
  */
-export function splitContext(sentence: string, words: string[], key?: string): ContextParts | null {
+export function splitContext(sentence: string, words: string[], key?: string, place: WordPlace = {}): ContextParts | null {
   const spaced = lang().spaced;
+  const saved = place.at === undefined ? null : splitAt(sentence, words, key, place.at, spaced);
+  if (saved) return saved;
+  if (!spaced && repeats(sentence, words)) {
+    const reading = place.reading?.toLowerCase() ?? '';
+    const cut = splitByWord(sentence, `${words.join('|')} ${reading}`, (ts) => {
+      const own = ts.filter((t) => words.includes(t.text));
+      return own.find((t) => reading && (t.pinyin?.join(' ') ?? t.reading)?.toLowerCase() === reading) ?? own[0];
+    }, place.dict);
+    if (cut) return cut;
+  }
   let best = -1;
   let hit = '';
   for (const w of words) {
@@ -157,8 +213,8 @@ export function splitContext(sentence: string, words: string[], key?: string): C
     const found = spaced ? findWord(sentence, w) : (() => { const i = sentence.indexOf(w); return i >= 0 ? { at: i, text: w } : null; })();
     if (found && (best < 0 || found.at < best)) { best = found.at; hit = found.text; }
   }
-  if (best < 0) return key && !isChinese() ? splitByKey(sentence, key) : null;
-  return { before: sentence.slice(0, best), match: hit, after: sentence.slice(best + hit.length) };
+  if (best < 0) return key && !isChinese() ? splitByWord(sentence, key, (ts) => ts.find((t) => t.key === key)) : null;
+  return partsAt(sentence, best, best + hit.length);
 }
 
 /**
@@ -204,7 +260,7 @@ function sentenceHtml(item: VocabItem): string {
   const s = item.context?.sentence;
   if (!s) return '';
   // Whole words only (no engine here): "un" is not marked inside "una".
-  const parts = splitContext(s, [item.simp, item.trad]);
+  const parts = splitContext(s, [item.simp, item.trad], undefined, { at: item.context?.at });
   if (!parts) return escHtml(s);
   return `${escHtml(parts.before)}<b>${escHtml(parts.match)}</b>${escHtml(parts.after)}`;
 }

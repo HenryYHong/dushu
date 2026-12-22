@@ -112,7 +112,42 @@ const OLD_NOVEL_LEAD: Readonly<Record<string, RegExp>> = {
   嘗: /^once\b/i, 槍: /^spear/i, 鎗: /^spear/i, 復: /^again\b/i,
 };
 
+/**
+ * Characters that are two words in simplified text. The everyday one leads (book-words.tsv: 雲 cloud, 餘 left over, 鹹 salty, 醜 ugly,
+ * 鐘 clock, 臺 platform); the neighbors below say when the character is the other word, which `trad` names: 诗云 "the poem says",
+ * 余乃 "I then", 咸知 "all know", 丑时 the hour, 一钟酒 a cup, 台旨 "your order". A page that writes 雲 餘 鹹 has settled it itself: only that
+ * word's entries are found. Read from the bundled classics, whose traditional text says which word each one is.
+ */
+const OTHER_WORD: Readonly<Record<string, { trad: string; when: readonly { prev?: RegExp; next?: RegExp }[] }>> = {
+  云: { trad: '云', when: [
+    { next: /^[：:「『“‘"证證]/ },
+    // (人云 诗云 所云 既云, not 女子云髻 or 已经云散, where it is a cloud after all.)
+    { prev: /([诗詩书書经經语語谚諺注註偈赞贊歌词詞古人子所既又皆何虽雖或常曾亦须須]|^(却|卻|都|反|休|不敢|谁|誰))$/, next: /^(?![髻鬓鬢鬟散雾霧霞])/ },
+  ] },
+  余: { trad: '余', when: [
+    { next: /^([乃亦犹猶尝嘗昔幼谓謂曰妻友]|中心|于|於)/, prev: /^$|[^十百千万萬数數年月日岁歲里丈尺]$/ },
+    { prev: /^(让|讓|谁知|誰知|为|為|皆|捐弃|捐棄|格|告|语|語|示|命|召|从|從|随|隨)$/ },
+  ] },
+  咸: { trad: '咸', when: [{ next: /^[集备備知使欲仰怨扶服宜归歸聚称稱谓謂蒙闻聞尊推赖賴]/, prev: /^$|[^太很酸甜苦又不真较較更]$/ }] },
+  丑: { trad: '丑', when: [
+    { prev: /^(子|寅|净|淨|旦|乙|丁|己|辛|癸|于|於|近|正当|正當)$/ },
+    { next: /^(时|時|正|初|末|刻|年|月|日|寅)$/ },
+    { prev: /^[、，而]$/, next: /^[、则則会會]$/ },
+  ] },
+  钟: { trad: '鍾', when: [{ next: /^[酒茶子]/ }, { prev: /(^|[^点點刻分秒])[一二三四五六七八九十两兩几幾数數]$|[茶酒赏賞]$/ }] },
+  台: { trad: '台', when: [{ next: /^[旨颜顏览覽鉴鑒甫启啟]/ }] },
+};
+
+/** Whether the words beside it say a character is its rarer word (OTHER_WORD): 云 "to say" in 子云, not the cloud. */
+export function isOtherWord(word: string, around: { prev?: string; next?: string }): boolean {
+  return word.length === 1 && !!OTHER_WORD[word]?.when.some((w) => (!w.prev || w.prev.test(around.prev ?? '')) && (!w.next || w.next.test(around.next ?? '')));
+}
+
 function senseByContext(entries: DictEntry[], shown: string | undefined, around: { prev?: string; next?: string }): DictEntry[] {
+  if (shown && isOtherWord(shown, around)) {
+    const at = entries.findIndex((e) => e.trad === OTHER_WORD[shown].trad && e.pinyin === entries[0].pinyin);
+    if (at > 0) return [entries[at], ...entries.slice(0, at), ...entries.slice(at + 1)];
+  }
   // The traditional spelling is the one the old novels use, and in them these words mean something other than the modern lead:
   // 嘗聞 "once", 槍 鎗 "spear", 復 "again". The simplified spelling keeps the modern lead (尝试 枪 复杂). (賺 "to trick" is its own
   // reading, zuàn, with a row of its own in book-words.tsv.)

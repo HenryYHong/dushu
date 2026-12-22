@@ -8,6 +8,7 @@ import { russianContext } from './ru-context';
 export const RUSSIAN: SpacedLang = {
   id: 'ru',
   script: 'cyrillic',
+  prior: true,
   stress: true,
   hyphenClitics: ['то', 'ка', 'нибудь', 'либо', 'таки', 'де', 'с'],
   // «Кто хлебал в моей чашке!» (Tolstoy) starts a sentence; „ opens inner quotes, and — stands between subject and

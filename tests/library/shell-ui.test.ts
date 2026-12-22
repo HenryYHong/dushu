@@ -6,6 +6,7 @@ import { loadSampleBook } from '../../src/ui/library/samples';
 import { titleLayout } from '../../src/ui/library/format';
 import { keepAboveKeyboard, confirmDialog } from '../../src/ui/library/dialogs';
 import { SHORTCUTS, keyCaps, openShortcuts } from '../../src/ui/shortcuts';
+import { createSettingsStore } from '../../src/store/settings';
 import { scriptView } from '../../src/ui/vocab/render';
 import { confirmDialog as vocabConfirm } from '../../src/ui/vocab/confirm';
 
@@ -147,6 +148,26 @@ describe('shortcut sheet', () => {
       active.setLangForTests('zh');
       vi.resetModules();
     }
+  });
+  it('says what the keys do with the settings as they are: the page turn, and the Review buttons on screen', () => {
+    const settings = createSettingsStore();
+    const rows = (name: string) => {
+      const dlg = openShortcuts({ groups: [name] });
+      const out = [...dlg.querySelectorAll('.sc-row')].map((r) => [r.querySelector('dt')!.textContent, r.querySelector('dd')!.textContent]);
+      dlg.close();
+      return out;
+    };
+    try {
+      expect(rows('Reading')[0]).toEqual(['←or→orSpace', 'Turn the page']);
+      expect(rows('Reading')).toContainEqual(['Enter', 'Choose words with the arrow keys']);
+      expect(rows('Reading').map(([k]) => k)).not.toContain('Page Down');
+      expect(rows('Review').slice(1, 5)).toEqual([['1', 'Forgot'], ['2', 'Got it'], ['K', 'Mark the word as known'], ['U', 'Undo']]);
+      settings.set({ layout: 'scroll', reviewButtons: 'detailed' });
+      expect(rows('Reading')).toContainEqual(['Page Down', 'At the end of a chapter, go to the next one']);
+      expect(rows('Reading').map(([, what]) => what)).not.toContain('Turn the page');
+      expect(rows('Review')).toContainEqual(['1to4', 'Again, Hard, Good, Easy']);
+      expect(rows('Review').map(([, what]) => what)).not.toContain('Forgot');
+    } finally { localStorage.clear(); }
   });
   it('draws alternatives as separate keys with the word between, not with a plus', () => {
     const div = document.createElement('div');

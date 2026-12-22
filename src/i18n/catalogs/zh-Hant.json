@@ -1668,7 +1668,6 @@
  "{n} known words": {
   "other": "{n} 個已會的詞"
  },
- "{n} left": "剩 {n} 張",
  "{n} matches of {total}": {
   "other": "{total} 個中有 {n} 個符合"
  },
@@ -2335,5 +2334,22 @@
  "{provider}, saved": "{provider}，已儲存",
  "{texts} saved, from {books}.": "已儲存{texts}，來自 {books}。",
  "“{title}” is being translated now: {done} of {total} paragraphs. This book can go next.": "正在翻譯《{title}》：已完成 {done}/{total} 段。之後可以翻譯這本書。",
- "To have sentences translated there too, open a book’s menu in the library before you go and choose Save translations.": "想在那裡也能看到句子的翻譯，出發前請在書庫中開啟某本書的選單，選擇「儲存翻譯」。"
+ "To have sentences translated there too, open a book’s menu in the library before you go and choose Save translations.": "想在那裡也能看到句子的翻譯，出發前請在書庫中開啟某本書的選單，選擇「儲存翻譯」。",
+ "A day’s free allowance covers about {n} of these paragraphs. What is done is kept, and you can go on the next day.": "每天的免費額度大約夠翻譯其中 {n} 段。譯好的會保留，隔天可以接著翻譯。",
+ "Cards": "字卡",
+ "Choose words with the arrow keys": "用方向鍵選詞",
+ "Fill the gap": "填空",
+ "It covers this language only. Your reading streak is kept by signing in.": "只包含這個語言。登入後，連續紀錄會保存下來。",
+ "Its saved translations are deleted too.": "已儲存的譯文也會一併刪除。",
+ "Not quite. It’s {word}.": "差一點，答案是{word}。",
+ "Right [answer]": "答對了",
+ "Stroke order for this character needs the internet.": "這個字的筆順需要連上網路才能顯示。",
+ "This device may be out of space. Free some up, then press again.": "這部裝置的空間可能不夠了。請騰出一些空間，再按一次。",
+ "Today’s free translations are used up. They come back at {time}.": "今天的免費翻譯已用完，{time} 恢復。",
+ "Waiting for the connection. {done} of {total} paragraphs are saved, and it goes on by itself.": "正在等待連線。已儲存 {done} / {total} 段，連上後會自動繼續。",
+ "blank [the gap in a sentence]": "空格",
+ "{n} to see again": {
+  "other": "{n} 張要再看"
+ },
+ "LinguPengu is for reading real books in {language}.": "LinguPengu 讓你閱讀真正的{language}書籍。"
 }

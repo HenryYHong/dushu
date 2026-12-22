@@ -192,6 +192,14 @@ describe('pages layout', () => {
     expect(stage().page).toBe('3');
   });
 
+  it('a book whose last chapter is one page is finished once that page is reached', async () => {
+    const { ctx, meta } = await setup();
+    await open(ctx, meta.id, { ch: '1', b: '3' });
+    await vi.waitFor(() => expect(stage().exact).toBe('true'));
+    for (let i = 0; i < 4 && stage().chapter !== '2'; i++) { key('ArrowRight'); await tick(60); }
+    await vi.waitFor(async () => expect(await ctx.store.progress.get(meta.id)).toMatchObject({ chapter: 2, percent: 1 }), { timeout: 3000 });
+  });
+
   it('re-paginates when the font size changes and stays on the same block', async () => {
     const { ctx, meta } = await setup();
     await open(ctx, meta.id);

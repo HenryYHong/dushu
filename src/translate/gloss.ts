@@ -25,8 +25,8 @@ function shortGloss(defs: string[]): string {
   return real.replace(/\s*\(.*?\)\s*$/, '').trim() || real;
 }
 
-function glossOne(token: Token, dict: Dictionary, deps: GlossDeps, context = ''): { word: string; pinyin: string; gloss: string } | null {
-  const entry = entriesForReading(dict.lookup(token.text), token.pinyin ?? [])[0];
+function glossOne(token: Token, dict: Dictionary, deps: GlossDeps, context = '', around?: { prev?: string; next?: string }): { word: string; pinyin: string; gloss: string } | null {
+  const entry = entriesForReading(dict.lookup(token.text), token.pinyin ?? [], token.text, around)[0];
   if (entry) {
     const syllables = token.pinyin?.filter(Boolean).join(' ') || entry.pinyin;
     // The paragraph settles one word the dictionary leaves open: 酒店 is a tavern where wine is warmed, a hotel where rooms are booked.
@@ -60,7 +60,8 @@ export function glossText(text: string, dict: Dictionary, deps: GlossDeps = defa
     items.push(g.gloss ? `${g.word}${py}: ${g.gloss}` : `${g.word}${py}`);
   };
   const engine = activeEngine();
-  for (const token of deps.segment(text, dict)) {
+  const tokens = deps.segment(text, dict);
+  for (const [i, token] of tokens.entries()) {
     if (token.kind === 'word' && engine) {
       // Another language: the word, its reading (Japanese), and its first meaning.
       const lu = safeLookup(engine, token.text, token);
@@ -70,7 +71,7 @@ export function glossText(text: string, dict: Dictionary, deps: GlossDeps = defa
       continue;
     }
     if (token.kind !== 'han') continue;
-    const whole = glossOne(token, dict, deps, context);
+    const whole = glossOne(token, dict, deps, context, { prev: tokens[i - 1]?.text, next: tokens[i + 1]?.text });
     if (whole) push(whole);
     else glossChars(token, dict, deps).forEach(push);
   }

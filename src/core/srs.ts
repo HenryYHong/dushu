@@ -57,6 +57,9 @@ function learningStep(s: SrsState): 0 | 1 {
   return s.last !== undefined && s.due - s.last >= STEP_2 ? 1 : 0;
 }
 
+/** Right answers (Good) until the card is done for the day: 2 on the first learning step (it comes back ten minutes on), else 1. */
+export function answersNeeded(s: SrsState): 1 | 2 { return isLearning(s) && learningStep(s) === 0 ? 2 : 1; }
+
 const round2 = (n: number) => Math.round(n * 100) / 100;
 const clampEase = (n: number) => Math.max(MIN_EASE, round2(n));
 

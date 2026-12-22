@@ -32,7 +32,10 @@ export { bookKey, canonical, hash };
 
 /** Fired on window when the sync status changes (Settings shows it). */
 export const SYNC_EVENT = 'dushu:sync';
-/** Fired on window with `{ bookId, progress }` when another device's reading place was saved here. */
+/**
+ * Fired on window with `{ bookId, progress }` when another device's reading place was saved here, and `unsent: true` when it
+ * took the place of one read here that the other devices had not heard of.
+ */
 export const REMOTE_PROGRESS_EVENT = 'dushu:remote-progress';
 
 const OFF_KEY = 'dushu.sync.off.v1';
@@ -902,6 +905,13 @@ export function createSyncer(store: Store, opts: SyncOptions = {}): Syncer {
     }
     if (!next.length || stopped) return kept;
     for (const p of moved.values()) if (!progressPut.some((q) => q.bookId === p.bookId && q.updatedAt >= p.updatedAt)) progressPut.push(p);
+    // Places read here that these replace before they were sent: waiting for a connection, or read while this sync was under way.
+    const unsent = new Set<string>();
+    for (const { bookId } of progressPut) {
+      const here = await store.progress.get(bookId);
+      const row = rows.get(`p:${books.keyOf.get(bookId)}`);
+      if (here && (row?.dirty || row?.sig !== sigOf(progressWire(here)))) unsent.add(bookId);
+    }
     await store.sync.apply({ vocabPut, vocabDel, knownPut, knownDel, progressPut, lookupsPut, lookupsDel, bookmarksPut, bookmarksDel, fixesPut, fixesDel, rows: next, seen: rows });
     // Settings chosen on another device, after their rows: the sync this change asks for finds nothing new to send.
     if (Object.keys(settingsPatch).length) opts.settings?.set(settingsPatch);
@@ -910,7 +920,7 @@ export function createSyncer(store: Store, opts: SyncOptions = {}): Syncer {
     // A moved place is this device's to send, under the book's key here; so are lookups only this device had.
     if (moved.size || resend) soon();
     for (const r of next) rows.set(r.key, r);
-    announceProgress(progressPut);
+    announceProgress(progressPut, unsent);
     return kept;
   }
 
@@ -927,9 +937,10 @@ export function createSyncer(store: Store, opts: SyncOptions = {}): Syncer {
     return meta ? moveByPercent(meta, progressWire(p), (i) => store.books.chapter(id, i)) : null;
   }
 
-  function announceProgress(list: Progress[]): void {
+  function announceProgress(list: Progress[], unsent?: Set<string>): void {
     for (const p of list) {
-      try { globalThis.dispatchEvent?.(new CustomEvent(REMOTE_PROGRESS_EVENT, { detail: { bookId: p.bookId, progress: p } })); } catch { /* no window */ }
+      const detail = { bookId: p.bookId, progress: p, ...(unsent?.has(p.bookId) ? { unsent: true } : {}) };
+      try { globalThis.dispatchEvent?.(new CustomEvent(REMOTE_PROGRESS_EVENT, { detail })); } catch { /* no window */ }
     }
   }
 

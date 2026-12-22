@@ -93,10 +93,11 @@ describe('claude translator (through the Mac)', () => {
     await expect(t.translate({ text: '好', mode: 'translate' })).rejects.toThrow(/did not accept this device/);
   });
 
-  it('explains an unreachable Mac, and passes an abort through untouched', async () => {
+  it('explains an unreachable Mac, and passes the reader’s own stop through untouched', async () => {
     await expect(setup(() => { throw new TypeError('Failed to fetch'); }).t.translate({ text: '好', mode: 'translate' })).rejects.toThrow(/Could not reach your Mac/);
     const abort = new DOMException('aborted', 'AbortError');
-    await expect(setup(() => { throw abort; }).t.translate({ text: '好', mode: 'translate' })).rejects.toBe(abort);
+    const stop = new AbortController();
+    await expect(setup(() => { stop.abort(); throw abort; }).t.translate({ text: '好', mode: 'translate' }, { signal: stop.signal })).rejects.toBe(abort);
     const ac = new AbortController();
     ac.abort();
     const { t, fetch } = setup(() => pieces(['']));

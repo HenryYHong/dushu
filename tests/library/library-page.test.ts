@@ -11,6 +11,7 @@ import type { AppContext, ImportedBook } from '../../src/types';
 import { loadTestDictionary, readDataFile } from '../helpers/data';
 import { mount as mountLibrary } from '../../src/ui/library/library';
 import { setLangForTests } from '../../src/lang/active';
+import { hasBookTranslations, saveTranslations } from '../../src/core/savedTranslations';
 
 let n = 0;
 const flush = async (ms = 30) => { await new Promise((r) => setTimeout(r, ms)); };
@@ -250,6 +251,26 @@ describe('a book card from the keyboard', () => {
     [...document.querySelectorAll<HTMLButtonElement>('dialog button')].find((x) => x.textContent === 'Delete')!.click();
     await until(() => root.querySelectorAll('.lib-card').length === 1);
     await until(() => document.activeElement === card(otherId).querySelector('.lib-card-main'));
+  });
+
+  it('says that the book’s saved translations are deleted too, when it has any, and deletes them', async () => {
+    const [a, b] = [await store.books.add(book('甲')), await store.books.add(book('乙'))];
+    await saveTranslations([{ key: 'zh:en:1', text: 'He left.', by: 'account', at: 1, book: a.id }]);
+    cleanup = await mountLibrary(root, {}, ctx);
+    await until(() => root.querySelectorAll('.lib-card').length === 2);
+    const ask = async (id: string) => {
+      card(id).querySelector<HTMLButtonElement>('.lib-card-menu')!.click();
+      [...document.querySelectorAll<HTMLElement>('.lib-menu .lib-menu-item')].find((i) => i.textContent === 'Delete')!.click();
+      await until(() => !!document.querySelector('dialog'));
+      return document.querySelector('dialog .lib-dlg-text')!.textContent!;
+    };
+    expect(await ask(b.id)).toMatch(/opens where you left off\.$/);
+    document.querySelector('dialog')!.dispatchEvent(new Event('cancel', { cancelable: true }));
+    await until(() => !document.querySelector('dialog'));
+    expect(await ask(a.id)).toMatch(/opens where you left off\. Its saved translations are deleted too\.$/);
+    [...document.querySelectorAll<HTMLButtonElement>('dialog button')].find((x) => x.textContent === 'Delete')!.click();
+    await until(() => root.querySelectorAll('.lib-card').length === 1);
+    await vi.waitFor(async () => expect(await hasBookTranslations(a.id)).toBe(false));
   });
 
   it('after Rename, focus follows the redrawn card to its menu button', async () => {

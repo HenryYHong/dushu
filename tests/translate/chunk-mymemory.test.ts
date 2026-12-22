@@ -69,8 +69,9 @@ describe('mymemory', () => {
     const bad = createMyMemoryTranslator({ fetch: (async () => reply('', { responseStatus: 403, responseDetails: 'INVALID' })) as unknown as typeof fetch });
     await expect(bad.translate({ text: '好', mode: 'translate' })).rejects.toThrow(/INVALID/);
   });
-  it('lets aborts through as AbortError', async () => {
-    const t = createMyMemoryTranslator({ fetch: (async () => { throw new DOMException('x', 'AbortError'); }) as unknown as typeof fetch });
-    await expect(t.translate({ text: '好', mode: 'translate' })).rejects.toMatchObject({ name: 'AbortError' });
+  it('lets the reader’s own stop through as AbortError', async () => {
+    const ctl = new AbortController();
+    const t = createMyMemoryTranslator({ fetch: (async () => { ctl.abort(); throw new DOMException('x', 'AbortError'); }) as unknown as typeof fetch });
+    await expect(t.translate({ text: '好', mode: 'translate' }, { signal: ctl.signal })).rejects.toMatchObject({ name: 'AbortError' });
   });
 });

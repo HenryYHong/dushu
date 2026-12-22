@@ -22,15 +22,23 @@ export interface WorkerOptions {
   windows?: FakeWindow[];
   /** cache.add fetches from the fake network and stores what it gets, failing as a browser's does; else it only records. */
   realAdd?: boolean;
+  /** The build and data version, naming the caches: 't' and 'd' when left out. */
+  build?: string;
+  data?: string;
+  /** Paths whose request is dropped (a weak connection), or never answered. Change it while the worker runs. */
+  drop?: Set<string>;
+  hang?: Set<string>;
+  /** The caches an earlier worker left (its `stores`): the same device, a later release. */
+  stores?: Map<string, Map<string, Response>>;
 }
 
 /** An open window of the app, as a worker sees it: where it is, and what was done to it. */
 export interface FakeWindow { url: string; focused?: boolean; navigated?: string[]; controlled?: boolean }
 
-/** Loads sw.js. The data version is 'd' (cache dushu-static-d) and the build 't' (dushu-app-t). */
+/** Loads sw.js. The data version is 'd' (cache dushu-static-d) and the build 't' (dushu-app-t), unless given. */
 export function loadWorker(opts: WorkerOptions) {
   const handlers: Record<string, Handler> = {};
-  const stores = new Map<string, Map<string, Response>>();
+  const stores = opts.stores ?? new Map<string, Map<string, Response>>();
   const lookups: Array<Record<string, unknown> | undefined> = [];
   const added: string[] = [];
   /** Every URL the worker asked the network for (add() included). */
@@ -77,8 +85,10 @@ export function loadWorker(opts: WorkerOptions) {
     fetched++;
     inits.push(init);
     requests.push(key(r));
-    if (!opts.online) throw new TypeError('Failed to fetch');
-    const f = files[new URL(typeof r === 'string' ? r : r.url).pathname];
+    const path = new URL(typeof r === 'string' ? r : r.url).pathname;
+    if (!opts.online || opts.drop?.has(path)) throw new TypeError('Failed to fetch');
+    if (opts.hang?.has(path)) return new Promise<Response>(() => {});
+    const f = files[path];
     if (!f) return new Response('nope', { status: 404 });
     const asked = new Headers(init?.headers ?? (typeof r === 'string' ? undefined : r.headers)).get('If-None-Match');
     if (f.etag && asked === f.etag) return new Response(null, { status: 304 });
@@ -112,7 +122,7 @@ export function loadWorker(opts: WorkerOptions) {
   };
   const precache = opts.precache ?? [];
   const isData = (p: string) => /^(data|samples)\//.test(p);
-  const src = swSource.replace('__BUILD__', 't').replace('__DATA_VERSION__', 'd')
+  const src = swSource.replace('__BUILD__', opts.build ?? 't').replace('__DATA_VERSION__', opts.data ?? 'd')
     .replace('__SHELL__', JSON.stringify(precache.filter((p) => !isData(p))))
     .replace('__ZH_STATIC__', JSON.stringify(precache.filter(isData)))
     .replace('__FONT_SHEETS__', JSON.stringify(opts.fontSheets ?? []))

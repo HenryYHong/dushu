@@ -6,11 +6,11 @@ import type { AppContext, Dictionary, Lexicon, Settings, Translator, TranslatorI
 import { chromeSupported, getTranslator, listTranslators, pickTranslator, type ChromeTranslator } from '../../translate';
 import { chromePairName } from '../../translate/chrome';
 import { DEFAULT_TARGET, targetFor, targetLanguage } from '../../translate/targets';
-import { claudeReadySync, fetchClaudeStatus, hasClaudeRoute, type ClaudeStatus } from '../../translate/claude';
+import { claudeReadySync, fetchClaudeStatus, hasClaudeRoute, resetClaudeStatus, type ClaudeStatus } from '../../translate/claude';
 import { cloudBase, cloudDown, cloudSession, isAccountOwner, resetReach } from '../../core/cloud';
 import { saveTranslations, savedTranslation, translationKey, type SavedTranslation } from '../../core/savedTranslations';
 import { hasMacBridge, isMacOrigin } from '../../core/macBridge';
-import type { TranslateOptions, TranslationNote } from '../../translate/prompt';
+import { cutOff, type TranslateOptions, type TranslationNote } from '../../translate/prompt';
 import { h, clear } from '../dom';
 import { isChinese, langId } from '../../lang/active';
 import type { LangId } from '../../lang/types';
@@ -225,6 +225,8 @@ export function createTranslationPanel(o: TranslationPanelOptions): TranslationP
     return node;
   };
 
+  /** Signed in and on a network, but the sync server has not answered: worth trying again, unlike being offline. */
+  const cloudSilent = (): boolean => !!cloudSession() && !(typeof navigator !== 'undefined' && navigator.onLine === false) && cloudDown();
   let abort: AbortController | null = null;
   let seq = 0;
   let current: Translator | null = null;
@@ -314,10 +316,13 @@ export function createTranslationPanel(o: TranslationPanelOptions): TranslationP
     return around ? { row: around, whole: true } : null;
   }
 
-  /** `again`: asked for by the reader, so a kept answer is not used and what is known of the connection is asked anew. */
+  /**
+   * `again`: asked for by the reader, so what is known of the connection is asked anew, and a kept answer is used only when
+   * nothing better comes.
+   */
   async function run(id: TranslatorId | null, mode: 'translate' | 'explain', again = false): Promise<void> {
     if (destroyed) return;
-    if (again) resetReach();
+    if (again) { resetReach(); resetClaudeStatus(); }
     fromSaved = false;
     abort?.abort();
     const mine = ++seq;
@@ -336,9 +341,9 @@ export function createTranslationPanel(o: TranslationPanelOptions): TranslationP
     const dict = ctx.dictSync();
     // Kept from an earlier time (or translated ahead for a trip): shown at once, with nothing asked. Only when the panel picks
     // the translator itself, and the one that wrote it is the one chosen in Settings, or among the best under Automatic.
-    const kept = id === null && mode === 'translate' && !again && settings.translator !== 'gloss' ? await keptHere() : null;
+    const kept = id === null && mode === 'translate' && settings.translator !== 'gloss' ? await keptHere() : null;
     if (mine !== seq) return;
-    if (kept && !kept.whole && (settings.translator === 'auto' ? WORTH_KEEPING.has(kept.row.by) : settings.translator === kept.row.by)) {
+    if (kept && !again && !kept.whole && (settings.translator === 'auto' ? WORTH_KEEPING.has(kept.row.by) : settings.translator === kept.row.by)) {
       showSaved(kept.row, false);
       return;
     }
@@ -363,17 +368,18 @@ export function createTranslationPanel(o: TranslationPanelOptions): TranslationP
     if (availability === 'no') {
       const claude = t.id === 'claude' ? await claudeNow() : null;
       if (mine !== seq) return;
-      showError(tt('{provider} is not available. {reason}.', { provider: t.label, reason: unavailable(t.id, claude) }), null);
+      showError(tt('{provider} is not available. {reason}.', { provider: t.label, reason: unavailable(t.id, claude) }),
+        (t.id === 'account' || t.id === 'claude') && cloudSilent() ? () => void run(id, mode, true) : null);
       return;
     }
     if (availability === 'download') { showDownload(t as ChromeTranslator, mode, id === null, mine); return; }
 
     // The gloss is English whatever the choice; any other translator answers in the chosen language.
     const text = t.id === 'gloss' ? h('div.pp-tr-text') : tagged(h('div.pp-tr-text'));
-    clear(body);
-    body.appendChild(text);
+    // "Translating…" stays until there is something to read: the account sends its answer whole, after some seconds.
     const paint = (s: string) => {
       if (mine !== seq) return;
+      if (text.parentNode !== body) { clear(body); body.appendChild(text); }
       resultText = s;
       if (mode === 'explain') { clear(text); text.appendChild(renderRichText(s)); } else text.textContent = s;
       changed();
@@ -397,8 +403,8 @@ export function createTranslationPanel(o: TranslationPanelOptions): TranslationP
       setBusy(false);
       if (mode === 'translate') plainResult = { text: final, provider: t, into: answered };
       // Kept for the next time this is asked, with a connection or without. (A gloss needs no keeping, and an answer cut off at
-      // the model's limit, "… …", or in another language is not the translation.)
-      if (mode === 'translate' && t.id !== 'gloss' && answered === to && final.trim() && !/ …$/.test(final)) {
+      // the model's limit, or in another language, is not the translation.)
+      if (mode === 'translate' && t.id !== 'gloss' && answered === to && final.trim() && !cutOff(final, o.text)) {
         void saveTranslations([{ key: keyOf(o.text), text: final, by: t.id, at: Date.now(), ...(o.bookId ? { book: o.bookId } : {}),
           ...(note ? { unverified: (note as TranslationNote).detail } : {}) }]).catch(() => { /* out of room: shown all the same */ });
       }
@@ -431,10 +437,15 @@ export function createTranslationPanel(o: TranslationPanelOptions): TranslationP
     // Straight to the translators, which wait folded under Translation's "More settings".
     const settings = h('a.pp-tr-link', { href: '#/settings?open=translation' }, tt('Settings'));
     const noTranslator = typeof (globalThis as { Translator?: unknown }).Translator === 'undefined';
-    if ((typeof navigator !== 'undefined' && navigator.onLine === false) || (automatic && !!cloudSession() && !ctx.settings.get().localOnly && cloudDown())) {
-      // Offline (an iPad on a plane, its Wi-Fi with no internet): only the device can translate, and this one cannot, and no
-      // translation of this was saved. Nothing to sign in to.
+    let retry: (() => void) | null = null;
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      // Offline (an iPad on a plane): only the device can translate, and this one cannot, and no translation of this was saved.
+      // Nothing to sign in to.
       body.appendChild(h('p', null, tt('You are offline, so whole sentences cannot be translated here. Word by word is below.')));
+    } else if (automatic && !ctx.settings.get().localOnly && cloudSilent()) {
+      // A network whose internet is slow, blocked or missing: the next try may well get through.
+      body.appendChild(h('p', null, tt('{provider} is not available. {reason}.', { provider: getTranslator('account', settingsHere(), ctx.dictSync()).label, reason: tt('The sync server did not answer') })));
+      retry = () => void run(null, 'translate', true);
     } else if (automatic && cloudBase() && !cloudSession() && !ctx.settings.get().localOnly) {
       // Accounts are by invite: sign-in is offered to someone who has one, never pitched to every visitor as open.
       const signIn = h('button.pp-tr-link', { type: 'button', onclick: () => void import('../signIn').then((m) => m.openSignIn()) }, tt('Sign in'));
@@ -446,7 +457,7 @@ export function createTranslationPanel(o: TranslationPanelOptions): TranslationP
     } else {
       body.appendChild(h('p', null, withNodes(tt('Translation is set to word by word. Pick another below or in {settings}.'), { settings })));
     }
-    renderActions(null);
+    renderActions(retry);
     changed();
   }
 

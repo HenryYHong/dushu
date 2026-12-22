@@ -72,6 +72,12 @@ describe('meanings kept apart', () => {
     // Numbers inside a meaning stay as written.
     expect(unnumbered('1. 100 ans', 1)).toEqual(['100 ans']);
   });
+  it('keeps a line with no number with the item above it, and leaves out what the model says before and after the list', () => {
+    expect(unnumbered('1. Bright moonlight before my bed,\nI took it for frost on the ground.\n2. I raise my head.', 2))
+      .toEqual(['Bright moonlight before my bed,\nI took it for frost on the ground.', 'I raise my head.']);
+    expect(unnumbered('1. “Go!”\r\n“Where?”\r\n2. He left.', 2)).toEqual(['“Go!”\n“Where?”', 'He left.']);
+    expect(unnumbered('Here it is:\n1. He came.\n\n2. He left.\n\nNote: the subject is implied.', 2)).toEqual(['He came.', 'He left.']);
+  });
   it('refuses an answer that merged, dropped or repeated a sense', () => {
     expect(unnumbered('1. aller ; partir ; se trouver', 2)).toBeNull();
     expect(unnumbered('1. aller\n1. partir', 2)).toBeNull();

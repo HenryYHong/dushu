@@ -52,7 +52,10 @@ export interface SaveWordInput {
 /** The new flashcard for a word. */
 export function vocabItemFor(dict: Dictionary, input: SaveWordInput): VocabItem {
   const entries = dict.lookup(input.word);
-  const { simp, trad } = headwordsFor(dict, input.word, entries, input.syllables);
+  const own = headwordsFor(dict, input.word, entries, input.syllables);
+  // The spelling is the one of the sense the neighbors settle, as the meaning is (诗云 云, not 雲). The card's id stays as it was.
+  const settled = headwordsFor(dict, input.word, entriesForReading(entries, input.syllables, input.word, input.around), input.syllables);
+  const { simp, trad } = settled.simp === own.simp ? settled : own;
   const now = input.now ?? Date.now();
   const item: VocabItem = {
     id: simp,
@@ -65,7 +68,9 @@ export function vocabItemFor(dict: Dictionary, input: SaveWordInput): VocabItem 
   };
   if (input.context?.sentence) {
     const c = input.context;
-    item.context = { sentence: c.sentence, bookId: c.bookId, bookTitle: c.bookTitle, chapter: c.chapter };
+    // The place is the tapped word's: a word opened from inside its card (another character of it) stands somewhere else.
+    const here = c.at !== undefined && c.sentence.startsWith(input.word, c.at);
+    item.context = { sentence: c.sentence, ...(here ? { at: c.at } : {}), bookId: c.bookId, bookTitle: c.bookTitle, chapter: c.chapter };
   }
   return item;
 }

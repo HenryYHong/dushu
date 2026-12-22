@@ -204,11 +204,21 @@ const COUNT_LABELS: Record<string, string> = {
 };
 const countLabel = (k: string) => tt(COUNT_LABELS[k] ?? k.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase());
 
+/**
+ * The opening lines, with how to look up a word on this device: by touch a second tap translates the sentence, with a mouse a
+ * drag across it does (the words of the library's first screen, HOW in library.ts).
+ */
+function lead(language: string, byTouch: string, byMouse: string): string {
+  const touch = typeof matchMedia === 'function' && matchMedia('(hover: none)').matches;
+  return touch ? byTouch : `${tt('LinguPengu is for reading real books in {language}.', { language })} ${byMouse}`;
+}
+
 /** The About page when the library is another language: the same app, told for that language. */
 function buildOtherPage(meta: DataMeta | null, loading: boolean): HTMLElement {
   const L = lang();
   const id = L.id as Exclude<LangId, 'zh'>;
   const furigana = L.aid === 'furigana';
+  const name = langName(L.id, L.name);
   const engine = activeEngine();
   const counts = engine?.meta.counts ?? meta?.counts ?? {};
   const sources = engine?.meta.sources ?? meta?.sources ?? [];
@@ -236,8 +246,10 @@ function buildOtherPage(meta: DataMeta | null, loading: boolean): HTMLElement {
       // Pengu with a book beside the opening lines (ui/pengu.ts).
       popped(penguEl('read', 'ab-pengu')),
       h('p.ab-lead', null, furigana
-        ? tt('LinguPengu is for reading real books in {language}. Tap a word to see its meaning and reading, and tap it twice to translate the whole sentence.', { language: langName(L.id, L.name) })
-        : tt('LinguPengu is for reading real books in {language}. Tap a word to see its meaning, and tap it twice to translate the whole sentence.', { language: langName(L.id, L.name) })),
+        ? lead(name, tt('LinguPengu is for reading real books in {language}. Tap a word to see its meaning and reading, and tap it twice to translate the whole sentence.', { language: name }),
+          tt('Click any word for its reading and meaning, or drag across a sentence to translate it.'))
+        : lead(name, tt('LinguPengu is for reading real books in {language}. Tap a word to see its meaning, and tap it twice to translate the whole sentence.', { language: name }),
+          tt('Click any word for its meaning, or drag across a sentence to translate it.'))),
       h('p.ab-p', null, tt('It runs in your browser. Your books and words stay on this device, and in your account if you sign in, where only you can see them. The only other things that leave the device are a sentence you ask to translate and a passage you ask to hear.')),
       h('p.ab-p', null, tt('Each language is its own library, with its own books, words and settings, and each syncs with your account on its own. Switch languages in Settings or with the language menu at the top.'))),
     h('section.ab-section', null, h('h2.section-title', null, tt('How to use it')), steps(how)),
@@ -332,7 +344,9 @@ function buildPage(meta: DataMeta | null, loading: boolean): HTMLElement {
 
     h('section.ab-section.ab-intro', null,
       popped(penguEl('read', 'ab-pengu')),
-      h('p.ab-lead', null, tt('LinguPengu is for reading real books in {language}. Tap a word to see its pinyin and meaning, and tap it twice to translate the whole sentence.', { language: langName('zh', 'Chinese') })),
+      h('p.ab-lead', null, lead(langName('zh', 'Chinese'),
+        tt('LinguPengu is for reading real books in {language}. Tap a word to see its pinyin and meaning, and tap it twice to translate the whole sentence.', { language: langName('zh', 'Chinese') }),
+        tt('Click any word for its pinyin and meaning, or drag across a sentence to translate it.'))),
       h('p.ab-p', null, tt('It runs in your browser. Your books and words stay on this device, and in your account if you sign in, where only you can see them. The only other things that leave the device are a sentence you ask to translate and a passage you ask to hear.'))),
 
     h('section.ab-section', null,

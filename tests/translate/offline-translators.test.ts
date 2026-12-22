@@ -116,4 +116,22 @@ describe('a paragraph longer than one request takes', () => {
     for (const s of sent) { expect(s.length).toBeLessThanOrEqual(600); expect(s.endsWith('。')).toBe(true); }
     expect(out).toBe('Part 1. Part 2. Part 3.');
   });
+  it('asks again in halves for a piece that was cut off, and says so at the end when a half was too', async () => {
+    const text = '他走了很远的路，才走到那个地方。'.repeat(70);
+    const sent: string[] = [];
+    let room = 600;
+    vi.stubGlobal('fetch', vi.fn(async (_url: string, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body)) as { text: string };
+      sent.push(body.text);
+      return new Response(JSON.stringify({ text: sent.length === 1 || body.text.length > room ? `He walked a ve${sent.length} …` : `Part ${sent.length}.` }));
+    }));
+    const ask = () => createAccountTranslator(DEFAULT_SETTINGS).translate({ text, context: text, mode: 'translate' });
+    expect(await ask()).toBe('Part 2. Part 3. Part 4.');
+    expect(sent[1] + sent[2]).toBe(sent[0]);
+    expect(sent.slice(1).join('')).toBe(text);
+    // The first piece's halves have no room either: nobody keeps this for a whole translation.
+    sent.length = 0;
+    room = 200;
+    expect(await ask()).toMatch(/^He walked a ve2 … .* …$/);
+  });
 });

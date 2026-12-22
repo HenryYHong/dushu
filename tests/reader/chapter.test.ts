@@ -284,6 +284,20 @@ describe('marks', () => {
     // The layer is part of the chapter from the start (a band added later only lays out the layer).
     expect(view.el.firstElementChild?.classList.contains('rd-bands')).toBe(true);
   });
+
+  it('puts the band of ！ where its box was, as far from the ink as its font had it moved', async () => {
+    const { view } = await setup({}, { title: '第一章', blocks: [{ t: 'p', text: '好！好' }] });
+    const b = view.blocks.find((x) => x.text.includes('！'))!;
+    view.ensure(b.index);
+    const bang = b.el.querySelector<HTMLElement>('.rd-pu-b')!;
+    // Every box is the same one in jsdom, so the band reaches as much further as the box of ！ is put back.
+    const width = () => { view.clearMarks(); view.mark(b, 0, 3, 'rd-sel'); return Number.parseFloat(view.el.querySelector<HTMLElement>('.rd-band')!.style.width); };
+    const still = width();
+    bang.style.left = '-0.88px';
+    expect(width() - still).toBeCloseTo(0.88);
+    bang.style.left = '-6.6px';
+    expect(width() - still).toBeCloseTo(6.6);
+  });
 });
 
 describe('script conversion and the book\'s own characters', () => {

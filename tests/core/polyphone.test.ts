@@ -429,6 +429,7 @@ describe('explicit context rules (pinyinFor with prev/next)', () => {
     ['奔', { prev: '东', next: '西' }, 'ben1'], ['什', { prev: '比', next: '头' }, 'shen2'], ['率', { prev: '煤', next: '最高' }, 'lü4'],
     ['率', { prev: '油', next: '很', after: '低' }, 'lü4'], ['率', { prev: '返修', next: '都在' }, 'lü4'],
     ['藏', { prev: '座', next: '宝塔' }, 'cang2'],
+    ['乘', { prev: '一', next: '小轿' }, 'sheng4'], ['乘', { prev: '三四', next: '車' }, 'sheng4'], ['乘', { prev: '三', next: '五' }, 'cheng2'], ['乘', { prev: '人', next: '车' }, 'cheng2'],
   ];
   for (const [ch, ctx, expected] of rules) {
     it(`${ch} ${JSON.stringify(ctx)} -> ${expected}`, async () => {
@@ -600,5 +601,23 @@ describe('readings from the audit of every Chinese book, through the segmenter',
     expect(d.pinyinFor('绷', { orig: '繃', next: '著' })).toEqual(['beng1']);
     // An orig of another length is ignored.
     expect(d.pinyinFor('为', { orig: '為了' })).toEqual(d.pinyinFor('为'));
+  });
+});
+
+describe('one reading for the word it stands in', () => {
+  it.each([
+    // 报得三春晖: "repay" is a verb and 得 is part of it, not the mark of how something is done.
+    ['谁言寸草心，报得三春晖。', '得', 'de2'], ['誰言寸草心，報得三春暉。', '得', 'de2'], ['他报得很快。', '得', 'de5'],
+    // 乘 after a number is the measure word of chairs and carriages.
+    ['乘夜只用一乘小轿，便把人送进去了。', '一乘', 'yi1 sheng4'], ['乘夜只用一乘小轎，便把人送進去了。', '一乘', 'yi1 sheng4'],
+    ['门前来了三四乘车。', '乘', 'sheng4'], ['門前來了三四乘車。', '乘', 'sheng4'], ['用车二乘，一乘载天子，一乘载皇后。', '一乘', 'yi1 sheng4'],
+    ['随后抬来一乘大轿。', '乘', 'sheng4'], ['备了大轿一乘、马两匹。', '乘', 'sheng4'],
+    // It stays "to ride" and "times" elsewhere, also after a number.
+    ['他们两人乘车来了。', '乘', 'cheng2'], ['三乘五等于十五。', '乘', 'cheng2'], ['我一乘车就头晕。', '乘', 'cheng2'], ['周二乘车去上海。', '乘', 'cheng2'], ['他第二次乘车。', '乘', 'cheng2'],
+    // 松散 is loose (san3); to loosen up for a while is san5.
+    ['羽毛松散着，好像打过架。', '松散', 'song1 san3'], ['羽毛鬆散著。', '鬆散', 'song1 san3'], ['这篇文章结构松散。', '松散', 'song1 san3'],
+    ['你也该松散些。', '松散', 'song1 san5'], ['出去松散一下吧。', '松散', 'song1 san5'], ['我们出去松散松散。', '松散松散', 'song1 san5 song1 san5'],
+  ])('%s %s is %s', async (text, part, want) => {
+    expect(await inSentence(text, part)).toBe(want);
   });
 });

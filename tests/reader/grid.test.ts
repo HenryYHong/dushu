@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PINYIN_SYLLABLES, formatSyllable } from '../../src/core/pinyin';
 import {
   effectiveLineHeight, FALLBACK_LONGEST, FALLBACK_TYPICAL, gridMetrics, indentEm, MAX_CELL_EM, MAX_RT_PX, MIN_CELL_EM, MIN_RT_PX,
@@ -148,5 +148,70 @@ describe('measuring pinyin with the canvas', () => {
       vi.unstubAllGlobals();
       vi.resetModules();
     }
+  });
+});
+
+describe('how far ！ is moved', () => {
+  afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.resetModules(); document.body.innerHTML = ''; });
+
+  it('goes by where its ink is, and never onto the character before it', async () => {
+    const { bangShift } = await import('../../src/ui/reader/grid');
+    expect(bangShift(0.44)).toBeCloseTo(0.29); // Songti SC Regular: the middle of the box
+    expect(bangShift(0.18)).toBeCloseTo(0.03); // its Bold, PingFang SC
+    expect(bangShift(0.17)).toBeCloseTo(0.02); // LXGW WenKai
+    expect(bangShift(0.1)).toBe(0);
+    expect(bangShift(0.8)).toBe(0.3);
+  });
+
+  /** A canvas that draws ！ with its ink starting at `ink(font)` px of 100. */
+  function fakeCanvas(ink: (font: string) => number): void {
+    vi.stubGlobal('navigator', { userAgent: 'test' });
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation((() => {
+      const g = {
+        font: '', textBaseline: '', fillText: () => {}, measureText: (t: string) => ({ width: 50 * [...t].length }),
+        getImageData: (_x: number, _y: number, w: number, hh: number) => {
+          const data = new Uint8ClampedArray(w * hh * 4);
+          for (let y = 80; y < 120; y++) for (let x = ink(g.font); x < ink(g.font) + 10; x++) data[(y * w + x) * 4 + 3] = 255;
+          return { data };
+        },
+      };
+      return g;
+    }) as never);
+  }
+  const root = (style = '') => {
+    const el = document.createElement('div');
+    el.className = 'rd-root rd-grid';
+    document.body.innerHTML = `<style>.rd-pu { font-family: Test } .rd-h .rd-pu { font-weight: 700 } ${style}</style>`;
+    document.body.appendChild(el);
+    return el;
+  };
+
+  it('is measured in the reading font, for the text and for the bold headings', async () => {
+    vi.resetModules();
+    fakeCanvas((font) => (/^(700|bold)/.test(font) ? 18 : 44));
+    const { applyGridVars } = await import('../../src/ui/reader/grid');
+    const el = root();
+    applyGridVars(el, 22, 'marks');
+    expect(el.style.getPropertyValue('--rd-bang')).toBe('0.29');
+    expect(el.style.getPropertyValue('--rd-bang-h')).toBe('0.03');
+    expect(el.children).toHaveLength(0); // the probe is removed again
+  });
+
+  it('is measured again when the slice of a bundled font arrives', async () => {
+    vi.resetModules();
+    let here = false;
+    fakeCanvas(() => (here ? 19 : 44));
+    let arrive = () => {};
+    const ready = new Promise<void>((r) => { arrive = r; });
+    Object.defineProperty(document, 'fonts', { value: { status: 'loading', ready }, configurable: true });
+    try {
+      const { applyGridVars } = await import('../../src/ui/reader/grid');
+      const el = root();
+      applyGridVars(el, 22, 'marks');
+      expect(el.style.getPropertyValue('--rd-bang')).toBe('0.29');
+      here = true;
+      arrive();
+      await vi.waitFor(() => expect(el.style.getPropertyValue('--rd-bang')).toBe('0.04'));
+    } finally { delete (document as { fonts?: unknown }).fonts; }
   });
 });

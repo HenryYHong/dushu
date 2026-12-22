@@ -132,6 +132,16 @@ describe('Settings on the public site', () => {
     await until(() => !!root.querySelector('.set-mac-result.set-bad'));
     expect(root.querySelector('.set-mac-result.set-bad')?.textContent).toMatch(/Could not reach your Mac.*Tailscale/);
     expect(connectedMac()).toBeNull();
+    // A Mac that is asleep never answers, and Safari names a request that ran out of time AbortError.
+    const plain = fetch;
+    vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+      if (String(url) === `${MAC}/api/private-status`) throw new DOMException('Fetch is aborted', 'AbortError');
+      return plain(url, init);
+    });
+    button('Connect').click();
+    await until(() => /Checking/.test(root.querySelector('.set-mac-result')?.textContent ?? '') === false);
+    expect(root.querySelector('.set-mac-result.set-bad')?.textContent).toMatch(/Could not reach your Mac.*Tailscale/);
+    vi.stubGlobal('fetch', plain);
     mac.down = false;
     mac.refuse = true;
     button('Connect').click();

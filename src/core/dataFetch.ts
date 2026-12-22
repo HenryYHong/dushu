@@ -8,26 +8,44 @@ export type Keep = (url: string, response: Response) => void;
 /** Called with a file's size (Content-Length, 0 when unknown), then with each piece as it arrives. */
 export type Count = (size: number, read: number) => void;
 
+/** How long a file may take to start coming before this device's own copy is looked for. */
+const STORED_AFTER_MS = 5000;
+
+/**
+ * Asks for a data file. The service worker answers from the offline copy, but a browser can leave it out of a request (seen once
+ * in Safari's engine, just after the app was closed), and that request then waits for a server that may never answer, and no book
+ * opens. So when nothing has come after a few seconds, or the request fails, the copy is read from here. With no copy the same
+ * request goes on: a first download on a weak line can be slow to start.
+ */
+async function fetchData(url: string): Promise<Response> {
+  const sent = fetch(url);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const waited = new Promise<null>((resolve) => { timer = setTimeout(() => resolve(null), STORED_AFTER_MS); });
+  const res = await Promise.race([sent.catch(() => null), waited]);
+  clearTimeout(timer);
+  return res ?? await storedCopy(url) ?? sent;
+}
+
+async function storedCopy(url: string): Promise<Response | undefined> {
+  try { return await caches.match(url, { ignoreVary: true }); } catch { return undefined; } // no offline copies in this browser
+}
+
 /** A data file's bytes. Refuses the index.html a dev server sends for a missing file. */
 export async function fetchDataBytes(url: string, keep?: Keep, count?: Count): Promise<Uint8Array> {
-  const res = await fetch(url);
+  const res = await fetchData(url);
   if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
   if (keep && /gzip|json/.test(res.headers.get('content-type') ?? '')) keep(url, res.clone());
-  const bytes = count && res.body
-    ? await readCounting(res.body, Number(res.headers.get('content-length')) || 0, count)
-    : new Uint8Array(await res.arrayBuffer());
+  const bytes = await bodyBytes(res, count);
   if (bytes[0] === 0x3c && /^\s*<(!doctype|html)/i.test(new TextDecoder().decode(bytes.subarray(0, 100)))) throw new Error(`${url}: not a data file`);
   return bytes;
 }
 
 /** Fetch one data file as text. Handles servers that gunzip for us and dev servers that answer 404s with index.html. */
 export async function fetchDataText(url: string, keep?: Keep, count?: Count): Promise<string> {
-  const res = await fetch(url);
+  const res = await fetchData(url);
   if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
   if (keep && /gzip|json/.test(res.headers.get('content-type') ?? '')) keep(url, res.clone());
-  const bytes = count && res.body
-    ? await readCounting(res.body, Number(res.headers.get('content-length')) || 0, count)
-    : new Uint8Array(await res.arrayBuffer());
+  const bytes = await bodyBytes(res, count);
   const text = bytes[0] === 0x1f && bytes[1] === 0x8b ? await gunzipToText(bytes) : new TextDecoder().decode(bytes);
   if (/^\s*<(!doctype|html)/i.test(text.slice(0, 200))) throw new Error(`${url}: not a data file`);
   return text;
@@ -40,6 +58,13 @@ async function gunzipToText(bytes: Uint8Array): Promise<string> {
   }
   const { gunzipSync, strFromU8 } = await import('fflate');
   return strFromU8(gunzipSync(bytes));
+}
+
+/** An answer's whole body, counted as it arrives when there is a `count`. */
+export async function bodyBytes(res: Response, count?: Count): Promise<Uint8Array> {
+  return count && res.body
+    ? readCounting(res.body, Number(res.headers.get('content-length')) || 0, count)
+    : new Uint8Array(await res.arrayBuffer());
 }
 
 /** The whole body, reporting its size (Content-Length, 0 when unknown) and then each piece as it arrives. */

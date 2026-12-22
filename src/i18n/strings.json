@@ -39,6 +39,11 @@
    "public/samples/es/index.json"
   ]
  },
+ "A day’s free allowance covers about {n} of these paragraphs. What is done is kept, and you can go on the next day.": {
+  "where": [
+   "src/ui/library/translateAhead.ts"
+  ]
+ },
  "A dead man tells his own life story, with jokes, in very short chapters.": {
   "where": [
    "public/samples/pt/index.json"
@@ -673,7 +678,8 @@
  },
  "Answer": {
   "where": [
-   "src/ui/review/review.ts"
+   "src/ui/review/review.ts",
+   "src/ui/vocab/practice.ts"
   ]
  },
  "Any EPUB or Kindle book you bought without DRM works too.": {
@@ -943,6 +949,11 @@
    "src/ui/review/review.ts"
   ]
  },
+ "Cards": {
+  "where": [
+   "src/ui/vocab/practice.ts"
+  ]
+ },
  "Casual": {
   "where": [
    "src/ui/welcome.ts"
@@ -1088,6 +1099,11 @@
  "Choose where pinyin shows: on every word, on words you don’t know yet, or on words above your HSK level.": {
   "where": [
    "src/ui/reader/reader.ts"
+  ]
+ },
+ "Choose words with the arrow keys": {
+  "where": [
+   "src/ui/shortcuts.ts"
   ]
  },
  "Choose your languages, translation language and goal again, step by step.": {
@@ -1264,16 +1280,19 @@
  },
  "Click any word for its meaning, or drag across a sentence to translate it.": {
   "where": [
+   "src/ui/about/about.ts",
    "src/ui/library/library.ts"
   ]
  },
  "Click any word for its pinyin and meaning, or drag across a sentence to translate it.": {
   "where": [
+   "src/ui/about/about.ts",
    "src/ui/library/library.ts"
   ]
  },
  "Click any word for its reading and meaning, or drag across a sentence to translate it.": {
   "where": [
+   "src/ui/about/about.ts",
    "src/ui/library/library.ts"
   ]
  },
@@ -1567,7 +1586,8 @@
  },
  "Could not reach MyMemory. Check your connection.": {
   "where": [
-   "src/translate/mymemory.ts"
+   "src/translate/mymemory.ts",
+   "src/ui/library/translateAhead.ts"
   ]
  },
  "Could not reach the sync server to read aloud.": {
@@ -1582,6 +1602,7 @@
    "src/core/reminders.ts",
    "src/translate/account.ts",
    "src/translate/claude.ts",
+   "src/ui/library/translateAhead.ts",
    "src/ui/settings/sync.ts"
   ]
  },
@@ -1592,7 +1613,9 @@
  },
  "Could not reach your Mac. Keep it awake and connected to Tailscale.": {
   "where": [
-   "src/translate/claude.ts"
+   "src/translate/claude.ts",
+   "src/translate/localMeaning.ts",
+   "src/ui/library/translateAhead.ts"
   ]
  },
  "Could not read an image from the book": {
@@ -1691,7 +1714,8 @@
  },
  "Could not update {word}: {error}": {
   "where": [
-   "src/ui/reader/wordsTab.ts"
+   "src/ui/reader/wordsTab.ts",
+   "src/ui/review/review.ts"
   ]
  },
  "Counting the words in this chapter…": {
@@ -2114,6 +2138,11 @@
    "src/speech/tts.ts"
   ]
  },
+ "Enter": {
+  "where": [
+   "src/ui/shortcuts.ts"
+  ]
+ },
  "Enter the Tailscale address of your Mac, such as your-mac.your-tailnet.ts.net:8443.": {
   "where": [
    "src/ui/settings/mac.ts"
@@ -2244,6 +2273,11 @@
    "src/ui/library/dialogs.ts"
   ]
  },
+ "Fill the gap": {
+  "where": [
+   "src/ui/vocab/practice.ts"
+  ]
+ },
  "Filter chapters": {
   "where": [
    "src/ui/reader/toc.ts"
@@ -2363,7 +2397,8 @@
  },
  "Forgot": {
   "where": [
-   "src/ui/review/review.ts"
+   "src/ui/review/review.ts",
+   "src/ui/shortcuts.ts"
   ]
  },
  "Forty-five short fables in rhyming verse, including The Crow and the Fox and The Tortoise and the Hare. Animals talk, and each story has a moral.": {
@@ -2520,7 +2555,8 @@
  },
  "Got it [remembered]": {
   "where": [
-   "src/ui/review/review.ts"
+   "src/ui/review/review.ts",
+   "src/ui/shortcuts.ts"
   ]
  },
  "Grade {grade}": {
@@ -2671,7 +2707,8 @@
  },
  "I know this word": {
   "where": [
-   "src/ui/reader/wordsTab.ts"
+   "src/ui/reader/wordsTab.ts",
+   "src/ui/review/review.ts"
   ]
  },
  "If you run LinguPengu on your own Mac, the website can use it over Tailscale for Premium voices, a translation model and the books on that Mac. Only the Mac's owner can do this.": {
@@ -2805,6 +2842,11 @@
    "src/ui/settings/translation.ts"
   ]
  },
+ "It covers this language only. Your reading streak is kept by signing in.": {
+  "where": [
+   "src/ui/settings/data.ts"
+  ]
+ },
  "It has a free allowance each day: if that runs out, what is done is kept, and you can go on tomorrow.": {
   "where": [
    "src/ui/library/translateAhead.ts"
@@ -2823,6 +2865,11 @@
  "It's a name": {
   "where": [
    "src/ui/popup/fixView.ts"
+  ]
+ },
+ "Its saved translations are deleted too.": {
+  "where": [
+   "src/ui/library/library.ts"
   ]
  },
  "JLPT (old)": {
@@ -3086,6 +3133,11 @@
    "src/main.ts"
   ]
  },
+ "LinguPengu is for reading real books in {language}.": {
+  "where": [
+   "src/ui/about/about.ts"
+  ]
+ },
  "LinguPengu is for reading real books in {language}. Tap a word to see its meaning and reading, and tap it twice to translate the whole sentence.": {
   "where": [
    "src/ui/about/about.ts"
@@ -3155,7 +3207,8 @@
   "where": [
    "src/main.ts",
    "src/ui/about/about.ts",
-   "src/ui/library/findBooks.ts"
+   "src/ui/library/findBooks.ts",
+   "src/ui/vocab/practice.ts"
   ]
  },
  "Local only": {
@@ -3641,7 +3694,8 @@
   "where": [
    "src/ui/guide.ts",
    "src/ui/popup/langWordView.ts",
-   "src/ui/popup/wordView.ts"
+   "src/ui/popup/wordView.ts",
+   "src/ui/vocab/practice.ts"
   ]
  },
  "Next chapter": {
@@ -3973,6 +4027,11 @@
   "where": [
    "src/ui/reader/nameCheck.ts",
    "src/ui/settings/mac.ts"
+  ]
+ },
+ "Not quite. It’s {word}.": {
+  "where": [
+   "src/ui/vocab/practice.ts"
   ]
  },
  "Not reachable. Keep it awake and connected to Tailscale.": {
@@ -4594,7 +4653,8 @@
  },
  "Practice": {
   "where": [
-   "src/ui/vocab/lookups.ts"
+   "src/ui/vocab/lookups.ts",
+   "src/ui/vocab/practice.ts"
   ]
  },
  "Practice anyway": {
@@ -5070,6 +5130,11 @@
  "Review {n}": {
   "where": [
    "src/ui/vocab/vocab.ts"
+  ]
+ },
+ "Right [answer]": {
+  "where": [
+   "src/ui/vocab/practice.ts"
   ]
  },
  "Run npm run ipad in LinguPengu on your Mac to set up the private address first.": {
@@ -5741,7 +5806,8 @@
  "Space": {
   "where": [
    "src/ui/review/review.ts",
-   "src/ui/shortcuts.ts"
+   "src/ui/shortcuts.ts",
+   "src/ui/vocab/practice.ts"
   ]
  },
  "Spanish Wikisource": {
@@ -5883,7 +5949,11 @@
  },
  "Storage error": {
   "where": [
-   "src/store/db.ts"
+   "src/store/db.ts",
+   "src/ui/popup/langWordView.ts",
+   "src/ui/popup/lookupLog.ts",
+   "src/ui/popup/wordView.ts",
+   "src/ui/reader/reader.ts"
   ]
  },
  "Stories and poems José Martí wrote for the children of the Americas: three liberators, a rich boy and his poor cousin, a girl's old black doll, a magic shrimp and a pair of pink shoes.": {
@@ -5918,6 +5988,11 @@
   ]
  },
  "Stroke order": {
+  "where": [
+   "src/ui/popup/writer.ts"
+  ]
+ },
+ "Stroke order for this character needs the internet.": {
   "where": [
    "src/ui/popup/writer.ts"
   ]
@@ -6351,7 +6426,8 @@
  },
  "The connection to your Mac ended before Claude finished. Try again.": {
   "where": [
-   "src/translate/claude.ts"
+   "src/translate/claude.ts",
+   "src/ui/library/translateAhead.ts"
   ]
  },
  "The covers of the classics: Guo Xi, Early Spring; Ma Yuan, Angler on a Wintry Lake; Sun Wen, the Garden of Grand View; Shang Xi, Guan Yu Captures General Pang De; Zhang Lin, Hua Rong from his Water Margin album; a Qing court painter, Sun Wukong from the Office of Great Peace opera album; an unknown Song painter, Gibbons Playing in a Loquat Tree; Confucius at leisure; and two photographs of Lu Xun.": {
@@ -7028,6 +7104,11 @@
    "src/translate/account.ts"
   ]
  },
+ "This device may be out of space. Free some up, then press again.": {
+  "where": [
+   "src/ui/settings/data.ts"
+  ]
+ },
  "This device was signed out of sync. Sign in again above.": {
   "where": [
    "src/ui/settings/sync.ts"
@@ -7274,6 +7355,11 @@
   "where": [
    "src/ui/settings/translation.ts",
    "src/ui/vocab/lookups.ts"
+  ]
+ },
+ "Today’s free translations are used up. They come back at {time}.": {
+  "where": [
+   "src/translate/account.ts"
   ]
  },
  "Today’s limit is used up": {
@@ -7543,7 +7629,8 @@
  },
  "Turn the page": {
   "where": [
-   "src/ui/reader/reader.ts"
+   "src/ui/reader/reader.ts",
+   "src/ui/shortcuts.ts"
   ]
  },
  "Twenty-four short fables in verse about animals with human faults: a crow and a fox, a dragonfly and an ant, a monkey with glasses, and more.": {
@@ -7619,6 +7706,8 @@
    "src/ui/reader/bookFixes.ts",
    "src/ui/reader/nameCheck.ts",
    "src/ui/reader/reader.ts",
+   "src/ui/review/review.ts",
+   "src/ui/shortcuts.ts",
    "src/ui/vocab/lookups.ts",
    "src/ui/vocab/vocab.ts"
   ]
@@ -7709,6 +7798,11 @@
  "Voice sample stopped.": {
   "where": [
    "src/ui/settings/speech.ts"
+  ]
+ },
+ "Waiting for the connection. {done} of {total} paragraphs are saved, and it goes on by itself.": {
+  "where": [
+   "src/ui/library/translateAhead.ts"
   ]
  },
  "Walkthrough": {
@@ -8623,6 +8717,11 @@
  "auxiliary verb": {
   "where": [
    "src/lang/ja/tags.ts"
+  ]
+ },
+ "blank [the gap in a sentence]": {
+  "where": [
+   "src/ui/vocab/practice.ts"
   ]
  },
  "causative [ja form]": {
@@ -10363,11 +10462,6 @@
    "src/ui/settings/sync.ts"
   ]
  },
- "{n} left": {
-  "where": [
-   "src/ui/review/review.ts"
-  ]
- },
  "{n} matches of {total}": {
   "one": "{n} match of {total}",
   "where": [
@@ -10497,6 +10591,12 @@
   "one": "{n} time in this chapter",
   "where": [
    "src/ui/reader/wordsTab.ts"
+  ]
+ },
+ "{n} to see again": {
+  "one": "{n} to see again",
+  "where": [
+   "src/ui/review/review.ts"
   ]
  },
  "{n} were already here.": {
@@ -10930,7 +11030,8 @@
  },
  "“{title}”: {reason}": {
   "where": [
-   "src/ui/library/importer.ts"
+   "src/ui/library/importer.ts",
+   "src/ui/library/translateAhead.ts"
   ]
  },
  "• Review your saved words for a few minutes a day. Each one comes back right before you would forget it.": {

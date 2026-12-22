@@ -9,6 +9,7 @@ import { sanitizeSrs, schedule } from '../core/srs';
 import { sniffRaster } from '../import/imageType';
 import { countHan as countLetters } from '../import/han';
 import { TABLES, createIdbBackend, createMemoryBackend, friendlyError, type Backend, type Table } from './db';
+import { correctedCard, correctedCards } from './cardFixes';
 import { SETTINGS_KEY, defaultsFor, sanitizePatch, sanitizeSettings } from './settings';
 import { langId, langKey } from '../lang/active';
 import { LANGS, isLangId } from '../lang/registry';
@@ -161,6 +162,7 @@ export function cleanProgress(v: unknown): Progress | null {
 function cleanContext(v: unknown): VocabItem['context'] | undefined {
   if (!isObj(v) || typeof v.sentence !== 'string') return undefined;
   const c: NonNullable<VocabItem['context']> = { sentence: v.sentence.slice(0, LIMITS.sentence) };
+  if (Number.isInteger(v.at) && (v.at as number) >= 0 && (v.at as number) < c.sentence.length) c.at = v.at as number;
   if (typeof v.bookId === 'string' && v.bookId.length <= LIMITS.key) c.bookId = v.bookId;
   if (typeof v.bookTitle === 'string') c.bookTitle = v.bookTitle.slice(0, LIMITS.title);
   if (typeof v.chapter === 'number' && Number.isFinite(v.chapter)) c.chapter = v.chapter;
@@ -324,7 +326,14 @@ export async function openStore(name = 'dushu', opts: { idbTimeoutMs?: number } 
     rebuildKnown();
   };
 
-  rebuildVocab(await db.getAll<VocabItem>('vocab'));
+  let cards = await db.getAll<VocabItem>('vocab');
+  if (langId() === 'zh' && cards.some(correctedCard)) {
+    const ops = correctedCards(cards, new Map((await db.getAll<SyncRow>('sync')).map((r) => [r.key, r])));
+    // A full disk keeps the old meanings, not the reader out of the library: the next opening tries again.
+    if (ops.length) await write(ops).catch((e) => console.warn('saved words kept their old meanings', e));
+    cards = await db.getAll<VocabItem>('vocab');
+  }
+  rebuildVocab(cards);
   loadKnown(await db.getAll<KnownRow>('known'));
 
   // Serializes read-modify-write operations (reviews, imports) so they cannot interleave.
@@ -668,6 +677,24 @@ export async function openStore(name = 'dushu', opts: { idbTimeoutMs?: number } 
         });
       },
       logs: () => db.getAll<ReviewLog>('reviews'),
+    },
+
+    undoReview(after, before) {
+      return exclusive(async () => {
+        const cur = await db.get<VocabItem>('vocab', after.id);
+        if (!cur || canonical(cur.srs) !== canonical(after.srs)) return false;
+        const log = (await db.getAll<ReviewLog>('reviews')).filter((r) => r.itemId === after.id && r.at === after.srs.last).pop();
+        const ops: Parameters<Backend['commit']>[0] = [
+          before ? { op: 'put', table: 'vocab', value: { ...cur, srs: before } } : { op: 'del', table: 'vocab', key: after.id },
+        ];
+        if (log?.id !== undefined) ops.push({ op: 'del', table: 'reviews', key: log.id });
+        await write(ops);
+        if (!before) rebuildVocab(await db.getAll<VocabItem>('vocab'));
+        // A change like any other to sync: sent with the time it was taken back, so it also wins over the answer where that has
+        // already reached the other devices.
+        emit('vocab');
+        return true;
+      });
     },
 
     lookups: {

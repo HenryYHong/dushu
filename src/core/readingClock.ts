@@ -41,7 +41,8 @@ export function startReadingClock(lang: LangId, onGoal?: (days: number, goal: nu
   };
   const tick = () => {
     const now = Date.now();
-    const since = Math.min(now - lastTick, TICK_MS * 2);
+    // Never less than nothing: a clock set back by hand must not take away the reading that follows.
+    const since = Math.max(0, Math.min(now - lastTick, TICK_MS * 2));
     lastTick = now;
     if (document.visibilityState === 'visible' && (now - lastInput <= IDLE_MS || speaking())) pending += since / 1000;
     if (pending >= 5) flush();

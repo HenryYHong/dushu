@@ -3,6 +3,7 @@
 // (the 85th percentile of all syllables), not the widest: the few long ones (zhuāng, shuāng, chuáng) are squeezed
 // horizontally a little so two neighbors never touch.
 import { formatSyllable, PINYIN_SYLLABLES } from '../../core/pinyin';
+import { h } from '../dom';
 import type { PinyinStyle, Settings } from '../../types';
 
 export interface GridMetrics {
@@ -151,6 +152,7 @@ export function measureSyllables(style: PinyinStyle, font: string, weight = 500)
 export function resetMeasurements(): void {
   cache.clear();
   quoteCache.clear();
+  bangCache.clear();
 }
 
 /** Line height the reader actually uses: with pinyin possible, lines need room for it between them. */
@@ -172,7 +174,7 @@ export function widthOfPinyin(text: string): number {
 
 /**
  * Measure the pinyin font in place and set the grid's CSS variables on `root` (the reader root or the settings preview):
- * --rd-cell, --rd-pad, --rd-rt and --rd-indent. Returns the numbers so the pager can size the page.
+ * --rd-cell, --rd-pad, --rd-rt and --rd-indent, and those that place the quotes and ！. Returns the numbers so the pager can size the page.
  */
 export function applyGridVars(root: HTMLElement, sizePx: number, style: PinyinStyle, register = true): AppliedGrid {
   // The stylesheet picks the pinyin font for an rt inside an article (and another one for zhuyin): measure in the same place.
@@ -193,6 +195,7 @@ export function applyGridVars(root: HTMLElement, sizePx: number, style: PinyinSt
   root.style.setProperty('--rd-sq', String(metrics.sqEm));
   root.style.setProperty('--rd-indent', `${indentEm(metrics)}em`);
   setQuoteVars(root, 'rd', measureQuotes(root));
+  setBangVars(root);
   return { metrics, measure };
 }
 
@@ -251,6 +254,77 @@ export function setQuoteVars(host: HTMLElement, prefix: 'rd' | 'set', measured: 
     if (w == null) host.style.removeProperty(`--${prefix}-q-${key}`);
     else host.style.setProperty(`--${prefix}-q-${key}`, String(w));
   }
+}
+
+// ------------------------------------------------------------------ ！ ---
+
+/** Where the ink of ！ should start in its box, in em: with ： and ； , a little after ， and 。 */
+const BANG_INK_EM = 0.15;
+/** It never moves further than this (Songti SC Regular, whose ！ is in the middle of its box). */
+const BANG_MAX_EM = 0.3;
+const bangCache = new Map<string, number | null>();
+
+/** How far ！ moves to the left when its ink starts at `inkStart` em. */
+export function bangShift(inkStart: number): number {
+  return Math.round(Math.min(BANG_MAX_EM, Math.max(0, inkStart - BANG_INK_EM)) * 1000) / 1000;
+}
+
+/**
+ * Where the ink of ！ starts in its box, in em, in the font of `el`. Drawn on a canvas and read back: WebKit's measureText gives
+ * the whole box, not the ink. Null when nothing can be drawn (tests) or read.
+ */
+function bangInk(el: HTMLElement): number | null {
+  const cs = getComputedStyle(el);
+  const font = `${cs.fontWeight} 100px ${cs.fontFamily}`;
+  const hit = bangCache.get(font);
+  if (hit !== undefined) return hit;
+  let ink: number | null = null;
+  try {
+    const canvas = /jsdom/i.test(navigator.userAgent) ? null : document.createElement('canvas');
+    if (canvas) {
+      canvas.width = 100;
+      canvas.height = 200;
+      // In the page, so it follows the mark's own language: a font with both locales draws it in the middle for traditional text.
+      el.appendChild(canvas);
+      const g = canvas.getContext('2d', { willReadFrequently: true });
+      if (g) {
+        g.font = font;
+        g.textBaseline = 'middle';
+        g.fillText('！', 0, 100);
+        const { data } = g.getImageData(0, 0, 100, 200);
+        for (let x = 0; x < 100 && ink === null; x++) {
+          for (let y = 0; y < 200; y++) if (data[(y * 100 + x) * 4 + 3] > 60) { ink = x / 100; break; }
+        }
+      }
+    }
+  } catch { ink = null; }
+  bangCache.set(font, ink);
+  return ink;
+}
+
+/** Publish how far ！ moves on `root`: --rd-bang in the text, --rd-bang-h in the headings, whose bold can be drawn differently. */
+function setBangVars(root: HTMLElement, again = false): void {
+  // Only the pinyin grid moves it.
+  if (!root.classList.contains('rd-grid')) return;
+  const text = h('span.rd-pu.rd-pu-b', { lang: 'zh-Hans' });
+  const heading = h('span.rd-pu.rd-pu-b', { lang: 'zh-Hans' });
+  const holder = h('div.rd-article', { style: 'position:absolute;visibility:hidden;pointer-events:none' }, text, h('div.rd-h', null, heading));
+  root.appendChild(holder);
+  for (const [name, el] of [['--rd-bang', text], ['--rd-bang-h', heading]] as const) {
+    const ink = bangInk(el);
+    if (ink === null) root.style.removeProperty(name);
+    else root.style.setProperty(name, String(bangShift(ink)));
+  }
+  holder.remove();
+  // A bundled font comes in slices, and another font drew ！ until its slice was here: once more then. (Asked of `ready`: Safari
+  // sends no loadingdone.)
+  const fonts = (document as Document & { fonts?: FontFaceSet }).fonts;
+  if (again || fonts?.status !== 'loading') return;
+  void fonts.ready.then(() => {
+    if (!root.isConnected) return;
+    bangCache.clear();
+    setBangVars(root, true);
+  });
 }
 
 /** The reading size in px for the layout Settings holds (kept apart so callers need not know which key). */

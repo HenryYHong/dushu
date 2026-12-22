@@ -12,6 +12,8 @@
 // the header. Pictures are not fetched (the page may only reach the nine Wikisources).
 import { strToU8, zipSync } from 'fflate';
 import { tt } from '../../i18n';
+import { bodyBytes } from '../../core/dataFetch';
+import { quietLimit } from '../../core/timeLimit';
 
 /**
  * A list of a work's editions or of works sharing a name: a page to choose from, not a book. The categories each Wikisource
@@ -25,6 +27,8 @@ export const MAX_PARTS = 400;
 export const MAX_BYTES = 40 * 1024 * 1024;
 /** Pages asked for at once. Once the API asks to slow down (or does not answer), one at a time. */
 const AT_ONCE = 3;
+/** How long a page may bring nothing before it is asked for again, once. */
+const PAGE_QUIET_MS = 30_000;
 /** How the app names itself to Wikimedia: a page cannot set User-Agent, and the API reads this header instead. */
 const API_USER_AGENT = 'LinguPengu (https://henryyhong.com/dushu)';
 /** A work's own page before its parts is kept only for a text of its own this long (a preface), not for a title page. */
@@ -112,14 +116,19 @@ function client(code: string, signal: AbortSignal) {
       const wait = until - Date.now();
       if (wait > 0) await sleep(wait, signal);
       let res: Response;
+      let text = '';
+      const quiet = quietLimit(PAGE_QUIET_MS, signal);
       try {
-        res = await fetch(`${api}?${params}`, { signal, headers: { 'Api-User-Agent': API_USER_AGENT } });
+        res = await fetch(`${api}?${params}`, { signal: quiet.signal, headers: { 'Api-User-Agent': API_USER_AGENT } });
+        if (res.ok) text = new TextDecoder().decode(await bodyBytes(res, quiet.heard));
       } catch (e) {
-        if (signal.aborted || !(e instanceof TypeError) || tries >= 2 || globalThis.navigator?.onLine === false) throw e;
+        const late = quiet.signal.aborted;
+        if (signal.aborted || !(late || e instanceof TypeError) || tries >= (late ? 1 : 2) || globalThis.navigator?.onLine === false) throw e;
         pause(tries);
         continue;
-      }
-      const body = res.ok ? await res.json().catch(() => null) as ApiParse | null : null;
+      } finally { quiet.end(); }
+      let body: ApiParse | null = null;
+      try { body = JSON.parse(text) as ApiParse; } catch { /* not an answer of the API */ }
       const error = body?.error?.code;
       if (res.status === 429 || res.status === 503 || error === 'ratelimited' || error === 'maxlag') {
         if (tries >= 4) throw new WikisourceError(tt('Wikisource is busy right now. Try again in a minute.'), 'busy');

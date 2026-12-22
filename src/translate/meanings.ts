@@ -72,18 +72,27 @@ const asciiDigits = (s: string): string => s.replace(/\p{Nd}/gu, (d) => {
 });
 const NUMBERED_LINE = /^\(?(\d{1,3})\s*[.)．。、:：\-–)）]\s*(.*)$/u;
 
-/** The answer to numbered(), one text per number in order, or null when it did not keep the meanings apart. */
+/**
+ * The answer to numbered(), one text per number in order, or null when it did not keep the meanings apart. A line with no
+ * number goes on with the item above it (the second line of a couplet, speech over several lines), and keeps its line break. A
+ * line before the first item, or after a blank line, is the model's own (an opening, a note) and is left out.
+ */
 export function unnumbered(answer: string, n: number): string[] | null {
-  const lines = answer.split(/\n+/).map((l) => l.trim()).filter(Boolean);
+  const all = answer.split('\n').map((l) => l.trim());
+  const lines = all.filter(Boolean);
   const out: (string | undefined)[] = new Array(n).fill(undefined);
   let found = 0;
-  for (const line of lines) {
+  /** The item a line with no number belongs to: none before the first item and after a blank line. */
+  let open = -1;
+  for (const line of all) {
+    if (!line) { open = -1; continue; }
     const m = NUMBERED_LINE.exec(asciiDigits(line));
-    if (!m) continue;
+    if (!m) { if (open >= 0) out[open] += `\n${line}`; continue; }
     const i = Number(m[1]) - 1;
     const text = line.slice(line.length - m[2].length).trim();
     if (i < 0 || i >= n || out[i] !== undefined || !text) return null;
     out[i] = text;
+    open = i;
     found++;
   }
   if (found === n) return out as string[];

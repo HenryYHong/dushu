@@ -8,6 +8,7 @@ import { germanRespell, SEPARABLE_PARTICLES } from './de-spelling';
 export const GERMAN: SpacedLang = {
   id: 'de',
   script: 'latin',
+  prior: true,
   keepCase: true,
   compounds: true,
   apostropheSuffixes: { s: 'es' },

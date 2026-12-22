@@ -47,7 +47,8 @@ async function translateChunk(
   try {
     res = await fetchFn(url, { signal: timeLimit(20_000, signal) });
   } catch (e) {
-    if (signal?.aborted || (e as { name?: string })?.name === 'AbortError') throw e;
+    // Only the reader's own stop: Safari names a request that ran out of time AbortError too.
+    if (signal?.aborted) throw e;
     throw new Error(tt('Could not reach MyMemory. Check your connection.'));
   }
   if (res.status === 429) throw new Error(tt(QUOTA_MESSAGE));

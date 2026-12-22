@@ -8,7 +8,7 @@ import { pageTitle } from '../pageHead';
 import { openWordPopup } from '../popup/popup';
 import { confirmDialog } from './confirm';
 import { ankiTsv, dueLabel, exportFileName, filterAndSort, reviewLine, vocabCsv, type SortKey } from './model';
-import { contextEl, pinyinEl, scriptView, textAttrs } from './render';
+import { contextEl, pinyinEl, placeOf, scriptView, textAttrs } from './render';
 import { activeEngine, isChinese } from '../../lang/active';
 import { aidName, aidWord, levelCount, levelLabel, levelScheme } from '../../lang/labels';
 import { createLookupsView } from './lookups';
@@ -217,7 +217,7 @@ export const mount: MountFn = (root, _params, ctx) => {
       h('div.voc-main', null,
         h('div.voc-line', null, word, pinyinEl(it.pinyin, settings.pinyinStyle, settings.toneColors, 'voc-py')),
         h('div.voc-gloss', null, it.gloss),
-        it.context?.sentence ? h('div', { class: `voc-ctx ${ta.cls}`, lang: ta.lang }, contextEl(view.text(it.context.sentence), [it.simp, it.trad], 'b', 90, it.id)) : null,
+        it.context?.sentence ? h('div', { class: `voc-ctx ${ta.cls}`, lang: ta.lang }, contextEl(view.text(it.context.sentence), [it.simp, it.trad], 'b', 90, it.id, placeOf(ctx, it))) : null,
         h('div.voc-meta.muted', null, meta),
       ),
       h('div.voc-side', null,

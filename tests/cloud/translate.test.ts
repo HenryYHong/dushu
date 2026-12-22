@@ -73,6 +73,28 @@ describe('translation through the account', () => {
     expect(ai.asked.length).toBeLessThanOrEqual(100 + friends.length);
   });
 
+  it('counts "Save translations" apart, half of the day at most, so what is tapped always has room', async () => {
+    const ai = fakeAi(ANSWER, 40);
+    const c = cloud({ AI: ai.AI, OWNER_EMAILS: 'owner@example.com' } as Partial<Env>);
+    const ask = async (token: string, times: number, more: object = {}) => {
+      let ok = 0;
+      for (let i = 0; i < times; i++) if ((await c.post('/ai/translate', { ...SENTENCE, ...more }, token)).status === 200) ok++;
+      return ok;
+    };
+    const ahead = { ahead: true };
+    const [reader, second] = [await signedIn(c, 'a@example.com'), await signedIn(c, 'b@example.com')];
+    // A reader's share, 20 sentences of 40, then no more ahead; what they tap still has its own 20.
+    expect(await ask(reader, 25, ahead)).toBe(20);
+    const over = await c.post('/ai/translate', { ...SENTENCE, ...ahead }, reader);
+    expect(over.status).toBe(429);
+    expect(await over.json()).toMatchObject({ code: 'ahead_limit' });
+    expect(await ask(reader, 25)).toBe(20);
+    // The owner has no share, only what is left of the 50 that everyone saves ahead in a day.
+    expect(await ask(await signedIn(c, 'owner@example.com'), 60, ahead)).toBe(30);
+    expect(await ask(second, 1, ahead)).toBe(0);
+    expect(await ask(second, 25)).toBe(20);
+  });
+
   it('says so when translation is not set up or the model fails', async () => {
     const none = cloud();
     expect(await (await none.post('/ai/translate', SENTENCE, await signedIn(none))).json()).toMatchObject({ code: 'no_model' });

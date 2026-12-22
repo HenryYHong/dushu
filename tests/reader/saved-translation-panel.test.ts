@@ -61,6 +61,31 @@ describe('the panel and what is kept', () => {
     show('我们回家。');
     await vi.waitFor(() => expect(answer()).toBe('We home.'));
   });
+  it('shows it again when Translate again finds nothing in reach, or fails', async () => {
+    const again = () => [...panel.el.querySelectorAll('button')].find((b) => b.textContent?.includes('Translate again'))!.click();
+    await saveTranslations([{ key: key('我们回家。'), text: 'We are going home.', by: 'account', at: 1 }]);
+    show('我们回家。');
+    await vi.waitFor(() => expect(answer()).toBe('We are going home.'));
+    calls.up = false;
+    again();
+    expect(answer()).toBeUndefined();
+    await vi.waitFor(() => expect(answer()).toBe('We are going home.'));
+    calls.up = true;
+    calls.account.mockRejectedValue(new Error('The connection was lost.'));
+    again();
+    await vi.waitFor(() => expect(calls.account).toHaveBeenCalledTimes(1));
+    await vi.waitFor(() => expect(answer()).toBe('We are going home.'));
+  });
+  it('keeps an answer that trails off as its text does, and not one that was cut off', async () => {
+    calls.account.mockResolvedValue('Er ging …');
+    show('他走了……');
+    await vi.waitFor(async () => expect(await savedTranslation(key('他走了……'))).toMatchObject({ text: 'Er ging …' }));
+    panel.destroy();
+    show('他走了。');
+    await vi.waitFor(() => expect(answer()).toBe('Er ging …'));
+    await new Promise((r) => { setTimeout(r, 20); });
+    expect(await savedTranslation(key('他走了。'))).toBeNull();
+  });
   it('falls back to what is kept when the request fails', async () => {
     await saveTranslations([{ key: key('我们回家。'), text: 'We home.', by: 'chrome', at: 1 }]);
     calls.account.mockRejectedValue(new Error('The connection was lost.'));

@@ -3,13 +3,14 @@
 // recordings, a Chinese search typed in simplified, a page that does not come, and a book being added when the dialog closes.
 // Gutenberg and the sync server are played by a stub; nothing goes over the network.
 import 'fake-indexeddb/auto';
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { findBooksDialog, parseOpds } from '../../src/ui/library/findBooks';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { bookFromLink, fetchFound, findBooksDialog, parseOpds } from '../../src/ui/library/findBooks';
 import { createImporter } from '../../src/ui/library/importer';
 import { createSettingsStore } from '../../src/store/settings';
 import { setLangForTests } from '../../src/lang/active';
 import type { AppContext, BookMeta, Dictionary } from '../../src/types';
 import type { LangId } from '../../src/lang/types';
+import { fakeClock, inPieces, silence } from '../helpers/silence';
 
 /** Gutenberg's thumbnails in a search page, as it sends them: a recording's speaker and a book. */
 const SOUND = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABYAAAAWCAYAAADEtGw7AAAABGdBTUEAAK/INwWK6QAAAAZiS0dEAP8A/wD/oL2nkwAAAAlwSFlzAAAASAAAAEgARslrPgAABNtJREFUeNq1lUtsXFcZx3/n3HMfc+dhz9gZ221tx00ndjMpad00pkJASUBJhITaRm0WrYooRQJVapUNRSKqWFRiw2vRIIEEEhISDwkFdQGqgkhoQlqJGpOkSWgaT1rnMZ5x/Zj33Ln3nsPCuCBV1Gz6rc7R9z+/xf97HGGM4eMIValUmJub21xpJcAfB+QkuhvSuVHCRGD0h6TDw8Nw/PjxzaHShYmvYk9/7+kDX365sW3/yyuk7/4syPW8bWNNFbESaQAOHz68kflIKgwfRPrje780bR3bWyR15NBwNjn6hZfwPEcVdqDG7hR23+DUyPQXpe1lNl5tErk9kCpMfv3w7l9u7W94tq0YzjnMTO94ADdXcAZGxkbGHzSelfQ8P/f85CefQrn+JuDkNui/d3BssvirR/aOjSTciLGxPFJKPrVryMUbud9Vya0pO3doKLXtnJLOeC63/aGtUwc/AuwMQu6BRDI//pNvvfD4feWFKyhbopRFJpOkMJ5G4e9ibfWvtuUevC09NWpL5xdKqKP96dH/AbZ8yO2WKj30nQPPPPPIyIDHe+9eQwgBgO8nGMr5+InMaLh4I1bSftW3M0/nErdfEkLmbelu/y+wXAe6Q9C/C+nlvrLnyWePNNWgWFszlG/d/EBp24qU75BI+gNhuyYd4Z2VQn0+4+ZDIcQ5KeTnJJa34SVkpyWZuzPYfY/tePQbP+y7o2CfvgD9Cc3qSpPLl+fRWmNZFo6j8D07HYddyzJiRQhpp5zcsEBeAVlUSNfCHXjY3bLt06nxXTMDEzt3Tt6zM5UfHeO1y5DPQdqDQmEH0/dNMTt7lomJCUDgKhxjtFCoQCAajvIHLWEvAZMKHT/4mW//+rdbRiekBWgNrgVvlyHfD5YEAfR6MdlsnkqlCrDutw43xk4DoUDYCLqApUA79477XI+gp0EIMAay6fWzEBAZaDRbzM//x2etNUHQ7AohNEJYgK9N3DbGpIGeIu7dLCarcSscko3e+kLSsSbhWsD6vRWCNoarV0uk0ymMgTCMaTfXVqW041jolDHG70aNsjbhbcAtCZSunDu31Cd79JpdgnqHVrVO1AkI2wG9ZpflhqbRanL+/GlmZmbQWtNstenWl8u2lzIh4e2GeKkevF8zxhQN+k2FIPzj73938qnC/ifeuFhDhzFBq0vmjgEkhjjSvOelcdM+948VcV2HKIqpLq3Sbi6/428Zohd39ke695tadzHt231TWsenFCbm0t9e/f6Pvvlofq0Rx1pHba2jtpW9666BwhN7PJ2Uf1/OUhy9E9m7BkAQBMyX3tWh7vzDGhlNRTos1oOlI7Wgus9T6ZO9uL2swEDcnVucP3Pg33UxgIlW5vxbN08/b2UffuH9C/f0feLobky1tO55s8Obs7PLOPKt2JYP9eLODxZq53u+nT0UxsHR8uLcxkibjZbRH1QM2nQXvxuXf7qvXjv2+uVrq6YbOdTrLZZXa7xx9i9nMLoSRK0TK91b/1zrVvaFuvezhdKfry9ee/3/2cd6lvalfX/6+ddefKu01i6XVzlx4kS7urhwjKAbBfOXgqWLpwjizul65Z3Xrl/4A8ZolJQS13U3o3eiVvWlk6/8+MzCxe3PlUpXX3Ec+xQAjRoohazcaDWrFRzHxrZtxMf1mf4LoBYNvnh+5S0AAAAZdEVYdFNvZnR3YXJlAEFkb2JlIEltYWdlUmVhZHlxyWU8AAAAAElFTkSuQmCC';
@@ -181,6 +182,106 @@ describe('a page that does not come', () => {
     expect(d.more().textContent).toBe('More books');
   });
 });
+
+describe('a library that never answers', () => {
+  // On Safari, where a request that ran out of time ends as AbortError, like one the reader left.
+  const works = (titles: string[], next?: number) => Response.json({ query: { pages: titles.map((title, index) => ({ title, index })) }, ...(next ? { continue: { gsroffset: next } } : {}) });
+  const asWritten = { toTraditional: (t: string) => t, toSimplified: (t: string) => t };
+  let wikisource: (offset: string | null, init?: RequestInit) => Promise<Response>;
+  beforeEach(() => {
+    fakeClock();
+    vi.stubGlobal('fetch', vi.fn((input: string, init?: RequestInit) => {
+      const url = new URL(input);
+      return url.host.endsWith('.wikisource.org') ? wikisource(url.searchParams.get('gsroffset'), init) : silence(init);
+    }));
+  });
+  afterEach(() => { vi.restoreAllMocks(); vi.useRealTimers(); });
+
+  it('the search ends with a message and Try again, on Wikisource and on Gutenberg', async () => {
+    wikisource = (_offset, init) => silence(init);
+    const d = open('zh', { dict: asWritten });
+    await vi.advanceTimersByTimeAsync(0);
+    d.search('老舍');
+    await vi.advanceTimersByTimeAsync(19_000);
+    expect(d.heading()).toBe('Searching…');
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(d.heading()).toBe('Wikisource did not answer. Try again in a moment.');
+    expect([d.more().hidden, d.more().textContent]).toEqual([false, 'Try again']);
+    d.tab('Project Gutenberg');
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(d.heading()).toBe('Project Gutenberg did not answer. Try again in a moment.');
+    wikisource = async () => works(['駱駝祥子']);
+    d.tab('Wikisource');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(d.rows()).toEqual(['駱駝祥子']);
+  });
+
+  it('so does the list of Aozora Bunko’s works, which is the app’s own file', async () => {
+    const d = open('ja');
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(d.heading()).toBe('青空文庫 did not answer. Try again in a moment.');
+    const link = outcomeOf(bookFromLink({ source: 'aozora', key: '752' }, 'ja'));
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(link.is).toMatchObject({ message: '青空文庫 did not answer. Try again in a moment.' });
+  });
+
+  it('a search the reader left for another says nothing', async () => {
+    wikisource = (_offset, init) => silence(init);
+    const d = open('zh', { dict: asWritten });
+    await vi.advanceTimersByTimeAsync(0);
+    d.search('老舍');
+    await vi.advanceTimersByTimeAsync(5000);
+    d.search('魯迅');
+    await vi.advanceTimersByTimeAsync(16_000);
+    expect(d.heading()).toBe('Searching…');
+    await vi.advanceTimersByTimeAsync(4000);
+    expect(d.heading()).toMatch(/did not answer/);
+  });
+
+  it('keeps the works already found when a later page does not come, and More asks for that page', async () => {
+    wikisource = async (offset, init) => (offset ? silence(init) : works(['茶館', '駱駝祥子/一'], 25));
+    const d = open('zh', { dict: asWritten });
+    await vi.advanceTimersByTimeAsync(0);
+    d.search('老舍');
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(d.rows()).toEqual(['茶館']);
+    expect([d.more().hidden, d.more().textContent]).toEqual([false, 'More books']);
+    const offsets: (string | null)[] = [];
+    wikisource = async (offset) => { offsets.push(offset); return works(['駱駝祥子']); };
+    d.more().click();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(offsets).toEqual(['25']);
+    expect(d.rows()).toEqual(['茶館', '駱駝祥子']);
+  });
+
+  it('a pasted link opens under the book’s number', async () => {
+    const book = outcomeOf(bookFromLink({ source: 'gutenberg', key: '27166' }, 'zh'));
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(book.is).toMatchObject({ key: '27166', title: 'Project Gutenberg book 27166' });
+  });
+
+  it('a book’s download is given up once nothing comes, not while it is still coming', async () => {
+    const found = { source: 'gutenberg' as const, key: '27166', title: '吶喊', author: '', also: [] };
+    const none = outcomeOf(fetchFound(found, 'zh'));
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(none.is).toMatchObject({ message: 'Could not download the book. Check your connection and try again.' });
+    vi.stubGlobal('fetch', async (_url: string, init?: RequestInit) => inPieces([[50_000, 'a'], [100_000, 'b'], [150_000, 'c']], init, 200_000));
+    const slow = outcomeOf(fetchFound(found, 'zh'));
+    await vi.advanceTimersByTimeAsync(200_000);
+    expect(slow.is).toMatchObject({ name: 'gutenberg-27166.epub', size: 3 });
+    vi.stubGlobal('fetch', async (_url: string, init?: RequestInit) => inPieces([[0, 'a']], init));
+    const cut = outcomeOf(fetchFound(found, 'zh'));
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(cut.is).toMatchObject({ message: 'Could not download the book. Check your connection and try again.' });
+  });
+});
+
+/** What came of `p` so far: its value or its error. */
+function outcomeOf(p: Promise<unknown>): { is: unknown } {
+  const o: { is: unknown } = { is: 'waiting' };
+  p.then((v) => { o.is = v; }, (e) => { o.is = e; });
+  return o;
+}
 
 describe('Gutenberg’s recordings', () => {
   it('are offered only when the sync server says they have a text (or cannot say)', async () => {

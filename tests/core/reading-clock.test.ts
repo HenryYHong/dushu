@@ -52,6 +52,20 @@ describe('the reading clock', () => {
     expect(localStorage.getItem(ACTIVITY_KEY)).toContain('"zh"');
   });
 
+  it('goes on counting when the clock of the device is set back', () => {
+    const stop = startReadingClock('zh');
+    vi.advanceTimersByTime(120_000);
+    const before = seconds();
+    expect(before).toBeGreaterThanOrEqual(110);
+    vi.setSystemTime(Date.now() - 45 * 60_000);
+    document.dispatchEvent(new Event('keydown'));
+    vi.advanceTimersByTime(60_000);
+    stop();
+    // The minute read since counts too, and is not swallowed by the 45 the clock went back.
+    expect(seconds()).toBeGreaterThanOrEqual(before + 45);
+    expect(seconds()).toBeLessThanOrEqual(before + 90);
+  });
+
   it('says the goal was reached in the same words wherever it counts', () => {
     expect(goalMessage(1, 10)).toBe('Daily goal reached: 10 minutes. Your streak has started.');
     expect(goalMessage(4, 20)).toBe('Daily goal reached: 20 minutes. That is 4 days in a row.');

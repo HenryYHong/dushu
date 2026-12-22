@@ -1,7 +1,9 @@
+// @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { loadStrokes, strokeDataPossible } from '../../src/ui/popup/writer';
+import { hasNoStrokes, strokeDataPossible } from '../../src/core/offlinePack';
+import { createStrokeOrder, loadStrokes } from '../../src/ui/popup/writer';
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => { vi.unstubAllGlobals(); localStorage.clear(); document.body.replaceChildren(); });
 
 describe('stroke data', () => {
   it('skips what the data cannot hold', () => {
@@ -25,5 +27,31 @@ describe('stroke data', () => {
     await new Promise(r => setTimeout(r, 0));
     await expect(loadStrokes('森')).rejects.toThrow();
     expect(g).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('the Stroke order section of a card', () => {
+  const card = async (ch: string) => {
+    const shown = vi.fn();
+    const section = createStrokeOrder(ch, shown);
+    document.body.appendChild(section);
+    await new Promise((r) => setTimeout(r, 50));
+    return { section, shown };
+  };
+
+  it('says that a character never saved needs the internet, instead of leaving the section out', async () => {
+    vi.stubGlobal('fetch', async () => { throw new TypeError('Failed to fetch'); });
+    const { section, shown } = await card('茴');
+    expect(section.isConnected && !section.hidden).toBe(true);
+    expect(section.textContent).toBe('Stroke orderStroke order for this character needs the internet.');
+    expect(shown).toHaveBeenCalledTimes(1);
+  });
+
+  it('says nothing for a character the data does not have, with no connection later either', async () => {
+    vi.stubGlobal('fetch', async () => new Response('', { status: 404 }));
+    expect((await card('㝡')).section.isConnected).toBe(false);
+    expect(hasNoStrokes('㝡')).toBe(true);
+    vi.stubGlobal('fetch', async () => { throw new TypeError('Failed to fetch'); });
+    expect((await card('㝡')).section.hidden).toBe(true);
   });
 });

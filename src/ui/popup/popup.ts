@@ -10,7 +10,8 @@ import { mountWordView } from './wordView';
 import type { FixEnv, Fixer, FixTarget } from './fixView';
 import { tt } from '../../i18n';
 
-export interface WordContext { sentence: string; paragraph?: string; bookId?: string; bookTitle?: string; chapter?: number }
+/** `at`: where the word stands in the sentence (types.ts VocabItem.context). */
+export interface WordContext { sentence: string; at?: number; paragraph?: string; bookId?: string; bookTitle?: string; chapter?: number }
 
 export interface WordPopupOptions {
   ctx: AppContext;

@@ -199,3 +199,23 @@ describe('segment: the review of stage 2 (what a rule must not take)', () => {
     expect(await cut('他在白杨镇上学会了打铁。', lex('白杨镇'))).not.toContain('|白杨镇|上|学|');
   });
 });
+
+describe('segment: a number or a verb that ends where the next word was taken from', () => {
+  it('cuts 分 off a time (三十二分|开), and keeps 分开 after a word or after 一', async () => {
+    expect(await cut('八点三十分开，同八点三十二分开，不是差不多吗？')).toContain('|三十二|分|开|');
+    expect(await cut('八點三十二分開。')).toContain('|三十二|分|開|');
+    expect(await cut('他把两人分开了。')).toContain('|分开|');
+    expect(await cut('一分开就想他。')).toContain('|分开|');
+  });
+  it('cuts 到|头 before 破 (跌到头破血出), and keeps 到头 elsewhere', async () => {
+    expect(await cut('他跌到头破血出了。')).toContain('|到|头|破|');
+    expect(await cut('他跌到頭破血出了。')).toContain('|到|頭|破|');
+    expect(await cut('这条路走到头了。')).toContain('|到头|');
+  });
+  it('cuts 乘 off its number and the carriage (三四|乘|車), and keeps 乘车 "to ride" elsewhere', async () => {
+    expect(await cut('門前來了三四乘車。')).toContain('|乘|車|');
+    expect(await cut('用车二乘，一乘载天子。')).toContain('|乘|载|');
+    expect(await cut('周二乘车去上海。')).toContain('|乘车|');
+    expect(await cut('他第二次乘车。')).toContain('|乘车|');
+  });
+});

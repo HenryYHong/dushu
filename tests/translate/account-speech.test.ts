@@ -2,6 +2,7 @@
 // Workers AI and the device decodes the WAV), words are highlighted by an estimate of when each starts, and when the account
 // cannot read (no internet, today's allowance used up) this device's own voice carries on. The server is faked.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { fakeClock, inPieces } from '../helpers/silence';
 
 let speech: typeof import('../../src/speech/tts');
 let audio: FakeAudio[];
@@ -111,6 +112,26 @@ describe('the account’s voice', () => {
     expect(await speech.speakSequence(['第一段。', '第二段。'], { onError: error })).toBe(true);
     expect(spoken).toEqual(['第一段。', '第二段。']);
     expect(error).not.toHaveBeenCalled();
+  });
+
+  it('hands over when the audio stops coming halfway, and the next Read does not wait for the server again', async () => {
+    signIn();
+    fakeClock();
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const plain = vi.mocked(fetch).getMockImplementation()!;
+    let sent = 0;
+    vi.mocked(fetch).mockImplementation(async (url, init) => {
+      if (!String(url).endsWith('/speech')) return plain(url, init);
+      sent++;
+      return inPieces([[0, '{"audio":"UklG']], init);
+    });
+    const first = speech.speakSequence(['第一段。']);
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(await first).toBe(true);
+    expect([sent, spoken]).toEqual([1, ['第一段。']]);
+    expect(await speech.speakSequence(['第二段。'])).toBe(true);
+    expect([sent, spoken]).toEqual([1, ['第一段。', '第二段。']]);
+    vi.useRealTimers();
   });
 
   it('hands over in the paragraph it stopped in once today’s allowance is used up', async () => {

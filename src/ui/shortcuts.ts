@@ -2,9 +2,11 @@
 // Keep this in step with the key handlers in ui/reader/reader.ts, ui/popup/host.ts and ui/review/review.ts.
 import { h } from './dom';
 import { icon } from './icons';
-import { isChinese } from '../lang/active';
+import { isChinese, langId, langKey } from '../lang/active';
 import { aidWord, levelScheme } from '../lang/labels';
-import { tt, ttm } from '../i18n';
+import { SETTINGS_KEY, defaultsFor, sanitizeSettings } from '../store/settings';
+import type { Settings } from '../types';
+import { tt, ttm, ttx } from '../i18n';
 
 /**
  * `keys` is one chord: its parts are pressed together ("Shift", "→" is Shift + →). A part can name alternatives
@@ -14,16 +16,26 @@ import { tt, ttm } from '../i18n';
  */
 export interface ShortcutRow { keys: string[]; readonly what: string }
 /** `key` is the group's English name, which never changes (openShortcuts' `groups` names it); `group` is what is shown. */
-export interface ShortcutGroup { key: string; readonly group: string; rows: ShortcutRow[] }
+export interface ShortcutGroup { key: string; readonly group: string; readonly rows: ShortcutRow[] }
 
 // The list is built when this file loads, before the app's language may have: each name and description is read in the
 // language when it is shown (a getter), so the sheet and the About page need do nothing.
 const row = (keys: string[], what: string | (() => string)): ShortcutRow =>
   ({ keys, get what() { return typeof what === 'string' ? tt(what) : what(); } });
-const group = (key: string, rows: ShortcutRow[]): ShortcutGroup => ({ key, get group() { return tt(key); }, rows });
+/** `rows` is read when the list is shown too: some keys do what the reader's settings say. */
+const group = (key: string, rows: (s: Settings) => ShortcutRow[]): ShortcutGroup => ({ key, get group() { return tt(key); }, get rows() { return rows(settingsNow()); } });
+
+/** The settings as saved: the reader's sheet is opened without them (menus.ts showShortcuts). */
+function settingsNow(): Settings {
+  const defaults = defaultsFor(langId());
+  try { return sanitizeSettings(JSON.parse(globalThis.localStorage.getItem(langKey(SETTINGS_KEY)) ?? 'null'), defaults); } catch { return defaults; }
+}
 
 export const SHORTCUTS: ShortcutGroup[] = [
-  group(ttm('Reading'), [
+  group(ttm('Reading'), (s) => [
+    // In pages these keys turn the page; in a scrolled chapter the browser scrolls with them.
+    ...(s.layout === 'pages' ? [row([`← or → or ${ttm('Space')}`], ttm('Turn the page'))] : []),
+    row([ttm('Enter')], ttm('Choose words with the arrow keys')),
     row([ttm('Click')], ttm('Look up a word (or hover, if you chose that)')),
     row([ttm('Double-click')], ttm('Look up a word')),
     row([ttm('Drag')], () => (isChinese() ? tt('Select a phrase or sentence for pinyin and a translation') : tt('Select a phrase or sentence for a translation'))),
@@ -35,22 +47,28 @@ export const SHORTCUTS: ShortcutGroup[] = [
     row(['W'], ttm('Open the words of this chapter')),
     // Only Chinese has a Names tab (the language is fixed for the page: switching reloads it).
     ...(isChinese() ? [row(['N'], ttm('Open the names and terms of this book'))] : []),
-    row([ttm('Page Down')], ttm('At the end of a chapter, go to the next one')),
-    row([ttm('Page Up')], ttm('At the top of a chapter, go to the previous one')),
+    ...(s.layout === 'pages' ? [] : [
+      row([ttm('Page Down')], ttm('At the end of a chapter, go to the next one')),
+      row([ttm('Page Up')], ttm('At the top of a chapter, go to the previous one')),
+    ]),
     row([ttm('Shift'), '← or →'], ttm('Previous or next chapter, from anywhere')),
     row(['?'], ttm('Show the shortcut sheet')),
     row([ttm('Esc')], ttm('Close the open card or menu')),
   ]),
-  group(ttm('In a word card'), [
+  group(ttm('In a word card'), () => [
     row(['← or →'], ttm('Previous or next word')),
     row([ttm('Shift'), '← or →'], ttm('Make the selection shorter or longer')),
     row(['S'], ttm('Save the word to your flashcards')),
     row(['K'], ttm('Mark the word as known')),
     row(['P'], ttm('Play the pronunciation')),
   ]),
-  group(ttm('Review'), [
+  group(ttm('Review'), (s) => [
     row([ttm('Space')], ttm('Reveal the answer')),
-    row(['1 to 4'], ttm('Again, Hard, Good, Easy')),
+    ...(s.reviewButtons === 'detailed'
+      ? [row(['1 to 4'], ttm('Again, Hard, Good, Easy'))]
+      : [row(['1'], ttm('Forgot')), row(['2'], () => ttx('Got it', 'remembered'))]),
+    row(['K'], ttm('Mark the word as known')),
+    row(['U'], ttm('Undo')),
     row(['P'], ttm('Play the pronunciation')),
   ]),
 ];

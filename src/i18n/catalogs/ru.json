@@ -1858,7 +1858,6 @@
   "many": "{n} знакомых слов",
   "other": "{n} знакомых слова"
  },
- "{n} left": "Осталось {n}",
  "{n} matches of {total}": {
   "one": "{n} совпадение из {total}",
   "few": "{n} совпадения из {total}",
@@ -2693,5 +2692,25 @@
  "{provider}, saved": "{provider}, сохранено",
  "{texts} saved, from {books}.": "Сохранено: {texts}. Источник: {books}.",
  "“{title}” is being translated now: {done} of {total} paragraphs. This book can go next.": "Сейчас переводится «{title}»: абзацев {done} из {total}. Эта книга может быть следующей.",
- "To have sentences translated there too, open a book’s menu in the library before you go and choose Save translations.": "Чтобы и там были переводы предложений, перед отъездом откройте меню книги в библиотеке и выберите «Сохранить переводы»."
+ "To have sentences translated there too, open a book’s menu in the library before you go and choose Save translations.": "Чтобы и там были переводы предложений, перед отъездом откройте меню книги в библиотеке и выберите «Сохранить переводы».",
+ "A day’s free allowance covers about {n} of these paragraphs. What is done is kept, and you can go on the next day.": "Бесплатного дневного лимита хватает примерно на {n} таких абзацев. Готовое сохранится, а на следующий день можно продолжить.",
+ "Cards": "Карточки",
+ "Choose words with the arrow keys": "Выбирать слова клавишами со стрелками",
+ "Fill the gap": "Заполнить пропуск",
+ "It covers this language only. Your reading streak is kept by signing in.": "Копия охватывает только этот язык. Серия дней чтения сохраняется, если войти в аккаунт.",
+ "Its saved translations are deleted too.": "Сохранённые переводы тоже будут удалены.",
+ "Not quite. It’s {word}.": "Не совсем. Верно: {word}.",
+ "Right [answer]": "Верно",
+ "Stroke order for this character needs the internet.": "Для порядка черт этого иероглифа нужен интернет.",
+ "This device may be out of space. Free some up, then press again.": "Возможно, на устройстве не осталось места. Освободите немного и нажмите ещё раз.",
+ "Today’s free translations are used up. They come back at {time}.": "Бесплатные переводы на сегодня закончились. Новые появятся в {time}.",
+ "Waiting for the connection. {done} of {total} paragraphs are saved, and it goes on by itself.": "Ожидание связи. Сохранено абзацев: {done} из {total}. Дальше всё продолжится само.",
+ "blank [the gap in a sentence]": "пропуск",
+ "{n} to see again": {
+  "one": "{n} на повтор",
+  "few": "{n} на повтор",
+  "many": "{n} на повтор",
+  "other": "{n} на повтор"
+ },
+ "LinguPengu is for reading real books in {language}.": "LinguPengu — для чтения настоящих книг на изучаемом языке ({language})."
 }

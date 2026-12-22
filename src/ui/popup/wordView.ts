@@ -104,9 +104,14 @@ export function mountWordView(
     return [];
   }
 
-  /** The sense of a character that fits the reading beside it, never a surname, abbreviation or variant pointer. */
-  function firstGloss(ch: string, syl = ''): string {
-    const lead = leadGloss(entriesForReading(entriesFor(ch), [syl], ch), ch);
+  /**
+   * The sense of a character that fits the reading beside it, never a surname, abbreviation or variant pointer. `trad`: how the
+   * word it is part of writes it, which tells apart two characters simplified to one (the 丑 of 小丑 is the clown, not 醜 "ugly").
+   */
+  function firstGloss(ch: string, syl = '', trad = ''): string {
+    const all = entriesFor(ch);
+    const spelled = trad ? all.filter((e) => e.trad === trad && sameReading(e.pinyin, [syl])) : [];
+    const lead = leadGloss(entriesForReading(spelled.length ? spelled : all, [syl], ch), ch);
     if (lead) return lead;
     const info = dict.char(ch);
     return info?.definition.split(';')[0].trim() ?? '';
@@ -241,8 +246,8 @@ export function mountWordView(
    * character is read here as it mostly is (地 dì in 地上; the Chinese meanings are not told apart by reading, so 觉 jué, whose
    * first reading is jiào, gets none: a tap opens them all). Anyone else gets the English sense that fits the reading.
    */
-  function charGloss(ch: string, syl: string): string {
-    if (!readsOwnLanguage('zh')) return firstGloss(ch, syl) || tt('No definition');
+  function charGloss(ch: string, syl: string, trad: string): string {
+    if (!readsOwnLanguage('zh')) return firstGloss(ch, syl, trad) || tt('No definition');
     const toneless = (s: string) => s.toLowerCase().replace(/[0-9]/g, '').replace(/ü|u:/g, 'v');
     const main = dict.char(ch)?.readings[0];
     if (syl && main && toneless(syl) !== toneless(markedToNumbered(main))) return '';
@@ -251,11 +256,11 @@ export function mountWordView(
     return own ? (traditional ? own : dict.toSimplified(own)) : '';
   }
 
-  function charCard(ch: string, syl: string, v: View): HTMLElement {
+  function charCard(ch: string, syl: string, v: View, trad = ''): HTMLElement {
     return h('button.pp-card', { onclick: () => push(v), title: tt('Look up {word}', { word: ch }) },
       h('span.pp-card-glyph.zh', null, ch),
       syl ? pinyinSpans(ctx, [syl]) : h('span.pp-py'),
-      h('span.pp-card-gloss', null, charGloss(ch, syl)),
+      h('span.pp-card-gloss', null, charGloss(ch, syl, trad)),
     );
   }
 
@@ -337,6 +342,9 @@ export function mountWordView(
     else await store.known.add([simp]);
   }
 
+  /** A word that could not be kept (the device is full) says so; the star or check stays as it was. */
+  const notKept = (e: unknown) => ctx.toast(e instanceof Error ? e.message : tt('Storage error'), { ms: 8000 });
+
   function playToggle(btn: HTMLElement, v: View) {
     if (speaking) { stopSpeaking(); speaking = false; btn.classList.remove('pp-on'); return; }
     speaking = true;
@@ -359,8 +367,8 @@ export function mountWordView(
     const root = h('div.pp-word-view');
 
     // Header
-    const saveBtn = h('button.icon-btn.pp-save', { onclick: () => void toggleSave(v), title: tt('Save word (S)'), 'aria-label': tt('Save word') });
-    const knownBtn = h('button.icon-btn.pp-known', { onclick: () => void toggleKnown(v), title: tt('Mark as known (K)'), 'aria-label': tt('Mark as known') }, icon('checkCircle'));
+    const saveBtn = h('button.icon-btn.pp-save', { onclick: () => void toggleSave(v).catch(notKept), title: tt('Save word (S)'), 'aria-label': tt('Save word') });
+    const knownBtn = h('button.icon-btn.pp-known', { onclick: () => void toggleKnown(v).catch(notKept), title: tt('Mark as known (K)'), 'aria-label': tt('Mark as known') }, icon('checkCircle'));
     // What the buttons showed last, so a star or check that turns on gives one small pop (vocab/motion.ts) and any other change
     // leaves the icon alone; the first drawing has nothing to pop.
     let wasSaved: boolean | undefined;
@@ -556,9 +564,10 @@ export function mountWordView(
       const codePoints = chars;
       // The characters carry the reading shown above (a name's own reading: 华筝 huà zhēng, 靖儿 jìng ér), not a fresh guess.
       const py = syllables.length === chars.length && syllables.every(Boolean) ? syllables : dict.pinyinFor(v.word, { prev: v.prev, next: v.next });
+      const spelled = [...(entriesForReading(entries, py, v.word, aroundOf(v)).find((e) => e.simp === v.word || e.trad === v.word)?.trad ?? '')];
       codePoints.forEach((ch, i) => {
         const syl = py[i] || (dict.char(ch)?.readings[0] ? markedToNumbered(dict.char(ch)!.readings[0]) : '');
-        cards.appendChild(charCard(ch, syl, { word: ch, prev: i > 0 ? codePoints[i - 1] : v.prev, next: i < codePoints.length - 1 ? codePoints[i + 1] : v.next }));
+        cards.appendChild(charCard(ch, syl, { word: ch, prev: i > 0 ? codePoints[i - 1] : v.prev, next: i < codePoints.length - 1 ? codePoints[i + 1] : v.next }, spelled[i]));
       });
       body.appendChild(h('section.pp-chars', null, h('span.pp-section', null, tt('Characters')), cards));
     }
@@ -620,8 +629,8 @@ export function mountWordView(
       const k = e.key;
       if (atRoot && o.onStep && (k === 'ArrowLeft' || k === 'ArrowRight') && !e.shiftKey) { o.onStep(k === 'ArrowLeft' ? -1 : 1); return true; }
       if (atRoot && o.onResize && (k === 'ArrowLeft' || k === 'ArrowRight') && e.shiftKey) { o.onResize(k === 'ArrowLeft' ? -1 : 1); return true; }
-      if (k === 's' || k === 'S') { void toggleSave(top()); return true; }
-      if (k === 'k' || k === 'K') { void toggleKnown(top()); return true; }
+      if (k === 's' || k === 'S') { void toggleSave(top()).catch(notKept); return true; }
+      if (k === 'k' || k === 'K') { void toggleKnown(top()).catch(notKept); return true; }
       if ((k === 'p' || k === 'P') && canSpeak()) { playToggle(host.content.querySelector('.pp-speak') ?? document.body, top()); return true; }
       if (k === 'Backspace' && stack.length > 1) { back(); return true; }
       return false;

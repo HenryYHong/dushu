@@ -17,7 +17,8 @@ import { scriptView } from '../vocab/render';
 import { cloudBase } from '../../core/cloud';
 import { LANGS, isLangId } from '../../lang/registry';
 import { targetLanguage } from '../../translate/targets';
-import { fetchDataText } from '../../core/dataFetch';
+import { bodyBytes, fetchDataText } from '../../core/dataFetch';
+import { quietLimit, timeLimit } from '../../core/timeLimit';
 import type { AppContext, BookMeta } from '../../types';
 import type { LangId } from '../../lang/types';
 import { isNetworkFailure, type Importer } from './importer';
@@ -90,9 +91,22 @@ export function searchAozora(works: AozoraWork[], query: string): AozoraWork[] {
   return [...exact, ...starts, ...rest];
 }
 
+/**
+ * How long a search may take. Some networks never refuse these sites, they only never answer: without a limit "Searching…" stays.
+ */
+const SEARCH_MS = 20_000;
+
 let aozoraIndex: Promise<AozoraWork[]> | null = null;
 const loadAozora = (): Promise<AozoraWork[]> => {
-  aozoraIndex ??= fetchDataText(new URL('data/ja/aozora.tsv.gz', document.baseURI).href).then(parseAozoraIndex, (e: unknown) => { aozoraIndex = null; throw e; });
+  if (aozoraIndex) return aozoraIndex;
+  // The list is a file of the app's own, waited for as long as it keeps coming.
+  const quiet = quietLimit(SEARCH_MS);
+  const silent = new Promise<never>((_, reject) => { quiet.signal.addEventListener('abort', () => reject(quiet.signal.reason)); });
+  aozoraIndex = Promise.race([fetchDataText(new URL('data/ja/aozora.tsv.gz', document.baseURI).href, undefined, quiet.heard), silent])
+    .finally(quiet.end).then(parseAozoraIndex, () => {
+      aozoraIndex = null;
+      throw new Error(tt('{source} did not answer. Try again in a moment.', { source: SOURCES.aozora.name }));
+    });
   return aozoraIndex;
 };
 const AOZORA_PAGE = 25;
@@ -153,11 +167,14 @@ export function parseOpds(xml: string, language = ''): { books: FoundBook[]; nex
   return { books, next };
 }
 
+/** How long a book's download may bring nothing: the sync server fetches the whole book first. */
+const BOOK_QUIET_MS = 60_000;
+
 /** A page of Gutenberg's books in `code` (its language codes are the app's), most downloaded first. */
 export async function searchGutenberg(query: string, code: string, start = 1, signal?: AbortSignal): Promise<{ books: FoundBook[]; next: number | null }> {
   const params = new URLSearchParams({ query: `${query.trim()} l.${code}`.trim(), sort_order: 'downloads' });
   if (start > 1) params.set('start_index', String(start));
-  const res = await fetch(`${GUTENBERG_SEARCH}?${params}`, { signal });
+  const res = await fetch(`${GUTENBERG_SEARCH}?${params}`, { signal: timeLimit(SEARCH_MS, signal) });
   if (!res.ok) throw new Error(`Project Gutenberg answered ${res.status}.`);
   return parseOpds(await res.text(), lang().name);
 }
@@ -192,20 +209,28 @@ export function parseWikisourceSearch(json: unknown): { books: FoundBook[]; next
 /**
  * A page of works from the language's Wikisource search. Most hits of a work in parts are its parts ("Les Misérables/Tome 1/…"),
  * which are left out, so pages are asked for one after another (never at once: the API slows a burst down) until five works are
- * found or four pages were read.
+ * found or four pages were read. One limit holds for them all; when a later page does not come, the works found so far are
+ * shown, and More asks for that page again.
  */
 export async function searchWikisource(query: string, code: string, offset = 0, signal?: AbortSignal): Promise<{ books: FoundBook[]; next: number | null }> {
   const books: FoundBook[] = [];
   let next: number | null = offset;
+  const limit = timeLimit(SEARCH_MS, signal);
   for (let asked = 0; next !== null && asked < 4 && books.length < 5; asked++) {
     const params = new URLSearchParams({
       action: 'query', generator: 'search', gsrsearch: query.trim(), gsrnamespace: '0', gsrlimit: '25',
       prop: 'pageprops|categories', ppprop: 'disambiguation', cllimit: 'max', format: 'json', formatversion: '2', origin: '*',
     });
     if (next > 0) params.set('gsroffset', String(next));
-    const res = await fetch(`https://${code}.wikisource.org/w/api.php?${params}`, { signal });
-    if (!res.ok) throw new Error(`Wikisource answered ${res.status}.`);
-    const page = parseWikisourceSearch(await res.json());
+    let page: ReturnType<typeof parseWikisourceSearch>;
+    try {
+      const res = await fetch(`https://${code}.wikisource.org/w/api.php?${params}`, { signal: limit });
+      if (!res.ok) throw new Error(`Wikisource answered ${res.status}.`);
+      page = parseWikisourceSearch(await res.json());
+    } catch (e) {
+      if (!books.length || signal?.aborted) throw e;
+      break;
+    }
     for (const b of page.books) if (!books.some((x) => x.key === b.key)) books.push(b);
     next = page.next;
   }
@@ -262,14 +287,14 @@ export async function bookFromLink(link: { source: SourceId; key: string; lang?:
     let title = tt('Project Gutenberg book {number}', { number: link.key });
     let author = '';
     try {
-      const res = await fetch(`https://www.gutenberg.org/ebooks/${link.key}.opds`, { signal });
+      const res = await fetch(`https://www.gutenberg.org/ebooks/${link.key}.opds`, { signal: timeLimit(SEARCH_MS, signal) });
       if (res.ok) {
         const doc = new DOMParser().parseFromString(await res.text(), 'application/xml');
         const entry = [...doc.getElementsByTagName('entry')].find((e) => e.getElementsByTagName('author').length);
         title = entry?.getElementsByTagName('title')[0]?.textContent?.trim() || title;
         author = nameOrder(entry?.getElementsByTagName('author')[0]?.getElementsByTagName('name')[0]?.textContent ?? '');
       }
-    } catch (e) { if (e instanceof DOMException && e.name === 'AbortError') throw e; }
+    } catch (e) { if (signal?.aborted) throw e; }
     return { source: 'gutenberg', key: link.key, title, author, also: [] };
   }
   if (link.source === 'wikisource') {
@@ -311,17 +336,21 @@ export async function fetchFound(b: FoundBook, code: string, signal?: AbortSigna
   const url = b.source === 'gutenberg' ? `${base}/gutenberg/${b.key}` : `${base}/aozora/${b.key}`;
   // A request with no answer (the server down or out of reach, or an error page without CORS) says so plainly.
   const unanswered = (e: unknown): never => {
-    if (e instanceof DOMException && e.name === 'AbortError') throw e;
+    quiet.end();
+    if (signal?.aborted) throw e;
     throw new FoundError(tt(DOWNLOAD_FAILED));
   };
-  const res = await fetch(url, { signal }).catch(unanswered);
+  const quiet = quietLimit(BOOK_QUIET_MS, signal);
+  const res = await fetch(url, { signal: quiet.signal }).catch(unanswered);
   if (!res.ok) {
     const why = await res.json().then((x: { error?: unknown; code?: unknown }) => x, () => null) as { error?: unknown; code?: unknown } | null;
+    quiet.end();
     throw new FoundError(typeof why?.error === 'string' && why.error ? why.error : tt('The book could not be downloaded ({status}).', { status: res.status }),
       typeof why?.code === 'string' ? why.code : undefined);
   }
-  const body = await res.blob().catch(unanswered);
-  return new File([body], fileOf(b, code), { type: b.source === 'aozora' ? 'text/html' : 'application/epub+zip' });
+  const body = await bodyBytes(res, quiet.heard).catch(unanswered);
+  quiet.end();
+  return new File([body as Uint8Array<ArrayBuffer>], fileOf(b, code), { type: b.source === 'aozora' ? 'text/html' : 'application/epub+zip' });
 }
 
 /**
@@ -337,7 +366,7 @@ async function fetchWikisource(b: FoundBook, code: string, signal?: AbortSignal,
     }
     return new File([book.epub as Uint8Array<ArrayBuffer>], fileOf(b, code), { type: 'application/epub+zip' });
   } catch (e) {
-    if (e instanceof DOMException && e.name === 'AbortError') throw e;
+    if (signal?.aborted) throw e;
     if (e instanceof WikisourceError) throw new FoundError(e.message, e.code);
     throw new FoundError(tt(DOWNLOAD_FAILED));
   }
@@ -353,7 +382,7 @@ export function gutenbergHasText(id: string): Promise<boolean | null> {
   if (!base) return Promise.resolve(null);
   let p = hasText.get(id);
   if (!p) {
-    p = fetch(`${base}/gutenberg/${id}?check`).then(async (res) => {
+    p = fetch(`${base}/gutenberg/${id}?check`, { signal: timeLimit(SEARCH_MS) }).then(async (res) => {
       const x = res.ok ? await res.json() as { epub?: unknown } : null;
       return typeof x?.epub === 'boolean' ? x.epub : null;
     }).catch(() => null);
@@ -689,7 +718,8 @@ export function findBooksDialog(ctx: AppContext, importer: Importer, opts: { que
         if (!append && !list.childElementCount) next = null;
         showMore(MORE, !!next);
       } catch (e) {
-        if (mine !== seq || (e instanceof DOMException && e.name === 'AbortError')) return;
+        // Only a search the reader left ends in silence: Safari names one that ran out of time AbortError too.
+        if (mine !== seq || signal.aborted) return;
         more.removeAttribute('aria-busy');
         more.setAttribute('aria-disabled', 'false');
         const offline = navigator.onLine === false;

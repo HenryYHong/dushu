@@ -499,6 +499,26 @@ def clean_gloss(g):
     return americanize(g)
 
 
+def closed(label):
+    """Whether every bracket of a label has its other half. Wiktionary's "(with ser or (sometimes) estar)" reaches us cut in the
+    middle too, "sometimes) estar" (bueno, malo), and a comma inside brackets cuts one label into two such pieces."""
+    open_ = []
+    for ch in label:
+        if ch in '([':
+            open_.append(ch)
+        elif ch in ')]' and (not open_ or open_.pop() + ch not in ('()', '[]')):
+            return False
+    return not open_
+
+
+def note_prefix(notes):
+    """The notes in front of a sense as the files have them: "{note, note}", or nothing."""
+    for n in notes:
+        if not closed(n):
+            raise SystemExit(f'a label with half a bracket: {n!r} in {notes!r}')
+    return '{' + ', '.join(dict.fromkeys(notes)) + '}' if notes else ''
+
+
 def labels_of(raw, gloss):
     """The usage labels Wiktionary wrote in front of a gloss: "(colloquial, Mexico) to go" -> ['colloquial', 'Mexico']."""
     out = []
@@ -521,7 +541,7 @@ def labels_of(raw, gloss):
         return out
     for lab in re.split(r',\s*', raw[1:end]):
         lab = lab.strip()
-        if not lab or lab in DROP_LABELS or len(lab) > 40:
+        if not lab or lab in DROP_LABELS or len(lab) > 40 or not closed(lab):
             continue
         if re.match(r'^(class \d|\+|with |\[)', lab):
             continue
@@ -619,7 +639,7 @@ def sense_rows(code, senses, pos=''):
         notes = labels_of(raw[-1] if raw else '', gl[-1])
         if s.get('qualifier') and s['qualifier'] not in notes and len(s['qualifier']) < 40:
             q = s['qualifier']
-            if q not in DROP_LABELS:
+            if q not in DROP_LABELS and closed(q):
                 notes.append(q)
         cn = construction_note(raw[-1] if raw else '')
         if cn and cn not in notes:
@@ -1470,7 +1490,7 @@ def build(code, extract=None, freq_path=None, out_root=OUT_ROOT, stats=False, en
                     'variant' if VARIANT_DESC.match(desc) or (s.get('alt_of') and not any(t in ORDER for t in stags)) else
                     'inflection')
             notes = labels_of((s.get('raw_glosses') or [''])[0], gl[0] if gl else '')
-            if s.get('qualifier') and len(s['qualifier']) < 40 and s['qualifier'] not in notes:
+            if s.get('qualifier') and len(s['qualifier']) < 40 and s['qualifier'] not in notes and closed(s['qualifier']):
                 notes.append(s['qualifier'])
             if notes and desc and not desc.endswith(')'):
                 desc = desc + ' (' + ', '.join(notes[:2]) + ')'
@@ -2587,7 +2607,7 @@ def build(code, extract=None, freq_path=None, out_root=OUT_ROOT, stats=False, en
         hint = hint_for(en, idx)
         sense_cols = []
         for notes, gl in en.senses:
-            col = ('{' + ', '.join(dict.fromkeys(notes)) + '}' if notes else '') + '|'.join(gl)
+            col = note_prefix(notes) + '|'.join(gl)
             sense_cols.append(col)
         flags = ('w' if en.weak else '') + ('p' if idx in pronominal else '')
         lines.append('\t'.join([
@@ -2836,7 +2856,7 @@ def write_phrases(code, phrase_entries, word_count, top_words, known, entries, c
         # A phrase a reader listed is always written: "+par conséquent" lost to the cut at PHRASE_MAX by its rarest
         # word's count, and conséquent read as the musical "countersubject" (La Parure).
         score = 10 ** 9 if key in listed else min(counts_)
-        cols = [('{' + ', '.join(dict.fromkeys(n)) + '}' if n else '') + '|'.join(g) for n, g in rows[:4]]
+        cols = [note_prefix(n) + '|'.join(g) for n, g in rows[:4]]
         if isinstance(lv, dict) and lv.get('gloss'):
             # "+alla fine": {"hint": "in the end", "gloss": "in the end, finally"}: the card leads with what the books mean,
             # not Wiktionary's "on one's last legs".

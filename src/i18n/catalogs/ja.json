@@ -1669,7 +1669,6 @@
  "{n} known words": {
   "other": "既知の単語{n}語"
  },
- "{n} left": "残り{n}",
  "{n} matches of {total}": {
   "other": "{total}件中{n}件が一致"
  },
@@ -2339,5 +2338,22 @@
  "{provider}, saved": "{provider}（保存済み）",
  "{texts} saved, from {books}.": "{books}から{texts}を保存しています。",
  "“{title}” is being translated now: {done} of {total} paragraphs. This book can go next.": "現在「{title}」を翻訳中です：{total}段落中{done}段落。この本はその次に翻訳できます。",
- "To have sentences translated there too, open a book’s menu in the library before you go and choose Save translations.": "文の翻訳も使いたいときは、出かける前にライブラリで本のメニューを開き、「翻訳を保存」を選んでください。"
+ "To have sentences translated there too, open a book’s menu in the library before you go and choose Save translations.": "文の翻訳も使いたいときは、出かける前にライブラリで本のメニューを開き、「翻訳を保存」を選んでください。",
+ "A day’s free allowance covers about {n} of these paragraphs. What is done is kept, and you can go on the next day.": "1日の無料枠で翻訳できるのは、このうち約{n}段落です。終わった分は保存され、翌日に続きから進められます。",
+ "Cards": "カード",
+ "Choose words with the arrow keys": "矢印キーで単語を選ぶ",
+ "Fill the gap": "穴埋め",
+ "It covers this language only. Your reading streak is kept by signing in.": "対象はこの言語だけです。連続記録はサインインすると保存されます。",
+ "Its saved translations are deleted too.": "保存した翻訳も削除されます。",
+ "Not quite. It’s {word}.": "惜しい。正解は「{word}」です。",
+ "Right [answer]": "正解",
+ "Stroke order for this character needs the internet.": "この漢字の筆順を見るには、インターネット接続が必要です。",
+ "This device may be out of space. Free some up, then press again.": "この端末の空き容量が足りないようです。空きを増やしてから、もう一度押してください。",
+ "Today’s free translations are used up. They come back at {time}.": "今日の無料翻訳は使い切りました。{time}にまた使えるようになります。",
+ "Waiting for the connection. {done} of {total} paragraphs are saved, and it goes on by itself.": "接続を待っています。{total}段落のうち{done}段落を保存しました。つながると自動で再開します。",
+ "blank [the gap in a sentence]": "空欄",
+ "{n} to see again": {
+  "other": "もう一度{n}"
+ },
+ "LinguPengu is for reading real books in {language}.": "LinguPenguは、{language}の本物の本を読むためのアプリです。"
 }

@@ -110,6 +110,9 @@ export function mountLangWordView(
     else await store.known.add([lu.key]);
   }
 
+  /** A word that could not be kept (the device is full) says so; the star or check stays as it was. */
+  const notKept = (e: unknown) => ctx.toast(e instanceof Error ? e.message : tt('Storage error'), { ms: 8000 });
+
   function playToggle(btn: HTMLElement, text: string) {
     if (speaking) { stopSpeaking(); speaking = false; btn.classList.remove('pp-on'); return; }
     speaking = true;
@@ -210,8 +213,8 @@ export function mountLangWordView(
     const { head, reading } = headOf(lu, v.token);
     const root = h('div.pp-word-view.pp-lang');
 
-    const saveBtn = h('button.icon-btn.pp-save', { onclick: () => void toggleSave(v, lu), title: tt('Save word (S)'), 'aria-label': tt('Save word') });
-    const knownBtn = h('button.icon-btn.pp-known', { onclick: () => void toggleKnown(lu), title: tt('Mark as known (K)'), 'aria-label': tt('Mark as known') }, icon('checkCircle'));
+    const saveBtn = h('button.icon-btn.pp-save', { onclick: () => void toggleSave(v, lu).catch(notKept), title: tt('Save word (S)'), 'aria-label': tt('Save word') });
+    const knownBtn = h('button.icon-btn.pp-known', { onclick: () => void toggleKnown(lu).catch(notKept), title: tt('Mark as known (K)'), 'aria-label': tt('Mark as known') }, icon('checkCircle'));
     // A star or check that turns on gives one small pop (vocab/motion.ts), as on the Chinese card; the first drawing has none.
     let wasSaved: boolean | undefined;
     let wasKnown: boolean | undefined;
@@ -385,8 +388,8 @@ export function mountLangWordView(
       const k = e.key;
       if (atRoot && o.onStep && (k === 'ArrowLeft' || k === 'ArrowRight') && !e.shiftKey) { o.onStep(k === 'ArrowLeft' ? -1 : 1); return true; }
       if (atRoot && o.onResize && (k === 'ArrowLeft' || k === 'ArrowRight') && e.shiftKey) { o.onResize(k === 'ArrowLeft' ? -1 : 1); return true; }
-      if (k === 's' || k === 'S') { const v = top(); void toggleSave(v, lookupOf(v)); return true; }
-      if (k === 'k' || k === 'K') { void toggleKnown(lookupOf(top())); return true; }
+      if (k === 's' || k === 'S') { const v = top(); void toggleSave(v, lookupOf(v)).catch(notKept); return true; }
+      if (k === 'k' || k === 'K') { void toggleKnown(lookupOf(top())).catch(notKept); return true; }
       if ((k === 'p' || k === 'P') && canSpeak()) { playToggle(host.content.querySelector('.pp-speak') ?? document.body, top().word); return true; }
       if (k === 'Backspace' && stack.length > 1) { back(); return true; }
       return false;

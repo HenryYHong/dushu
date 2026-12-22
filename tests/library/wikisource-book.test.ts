@@ -12,6 +12,7 @@ import type { LangId } from '../../src/lang/types';
 import { LANGS } from '../../src/lang/registry';
 import { FoundError, fetchFound } from '../../src/ui/library/findBooks';
 import { WikisourceError, wikisourceEpub } from '../../src/ui/library/wikisourceBook';
+import { inPieces, silence } from '../helpers/silence';
 
 const fixture = (name: string) => JSON.parse(readFileSync(join(__dirname, '..', 'fixtures', 'wikisource', `${name}.json`), 'utf8')) as {
   parse: { title: string; text: string; links: { ns: number; title: string; exists: boolean }[] };
@@ -249,6 +250,30 @@ describe('Find a book’s download of a Wikisource work', () => {
       await vi.runAllTimersAsync();
       expect(((await e) as Error).message).toBe('Could not download the book. Check your connection and try again.');
       expect(tries).toHaveBeenCalledTimes(3);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('a request that never ends is asked again once, then says so plainly; a page that is only slow is waited for', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      setLangForTests('ja');
+      const rashomon = { ...marianela, key: '羅生門', title: '羅生門' };
+      const tries = vi.fn((_url: string, init?: RequestInit) => silence(init));
+      vi.stubGlobal('fetch', tries);
+      const e = fetchFound(rashomon, 'ja').catch((x: unknown) => x);
+      await vi.runAllTimersAsync();
+      expect(((await e) as Error).message).toBe('Could not download the book. Check your connection and try again.');
+      expect(tries).toHaveBeenCalledTimes(2);
+      const text = JSON.stringify(fixture('ja-rashomon'));
+      const third = Math.ceil(text.length / 3);
+      const slow = vi.fn(async (_url: string, init?: RequestInit) => inPieces([0, 1, 2].map((i): [number, string] => [i * 25_000, text.slice(i * third, (i + 1) * third)]), init, 75_000));
+      vi.stubGlobal('fetch', slow);
+      const file = fetchFound(rashomon, 'ja');
+      await vi.runAllTimersAsync();
+      expect((await file).name).toBe('wikisource-ja-羅生門.epub');
+      expect(slow).toHaveBeenCalledTimes(1);
     } finally {
       vi.useRealTimers();
     }

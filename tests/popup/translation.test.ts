@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AppContext } from '../../src/types';
 import { DEFAULT_SETTINGS } from '../../src/store/settings';
 import { createTranslationPanel, type TranslationPanel } from '../../src/ui/popup/translation';
+import { missed, resetReach } from '../../src/core/cloud';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -20,7 +21,7 @@ vi.mock('../../src/translate', () => {
     claude: other('claude', 'Claude'), account: other('account', 'Qwen (through your account)'), mymemory: other('mymemory', 'MyMemory') };
   let picked: typeof chrome | typeof gloss | typeof local = chrome;
   return {
-    getTranslator: (id: string) => (id === 'gloss' ? gloss : id === 'local' ? local : chrome),
+    getTranslator: (id: string) => (id === 'gloss' ? gloss : id === 'local' ? local : id === 'account' ? other('account', 'Qwen') : chrome),
     chromeSupported: () => false,
     pickTranslator: async () => picked,
     listTranslators: async () => calls.list?.map((r) => ({ translator: all[r.id], availability: r.availability }))
@@ -58,6 +59,16 @@ describe('live region', () => {
     await vi.waitFor(() => expect(body().getAttribute('aria-busy')).toBe('false'));
     expect(body().textContent).toContain('We are going home.');
   });
+  it('says “Translating…” until there is something to read, since some translators answer all at once', async () => {
+    let finish!: (s: string) => void;
+    calls.translate.mockImplementation(() => new Promise<string>((r) => { finish = r; }));
+    mount();
+    await vi.waitFor(() => expect(calls.translate).toHaveBeenCalled());
+    expect(body().textContent).toBe('Translating…');
+    finish('We are going home.');
+    await vi.waitFor(() => expect(body().textContent).toContain('We are going home.'));
+    expect(body().textContent).not.toContain('Translating…');
+  });
   it('an error clears busy too', async () => {
     calls.translate.mockRejectedValue(new Error('The service said no.'));
     mount();
@@ -86,6 +97,26 @@ describe('no translator offline', () => {
     await vi.waitFor(() => expect(body().textContent).toContain('Safari and iPadOS have no on-device translator'));
     expect(body().textContent).toContain('No sentence translator is available right now.');
     expect(body().querySelector('a')!.getAttribute('href')).toBe('#/settings?open=translation');
+  });
+  it('on a network where the sync server did not answer, says that and offers to try again; offline, only that', async () => {
+    localStorage.setItem('dushu.cloud.v1', JSON.stringify({ token: 't', email: 'reader@example.com' }));
+    missed(Date.now());
+    const again = () => [...panel.el.querySelectorAll('button')].find((b) => /Try again/.test(b.textContent ?? ''));
+    mount({ hasWordList: true });
+    await vi.waitFor(() => expect(body().textContent).toBe('Qwen is not available. The sync server did not answer.'));
+    // Trying again asks anew, and by now there is an answer.
+    (translateMock as unknown as { __pick: (t: string) => void }).__pick('chrome');
+    again()!.click();
+    await vi.waitFor(() => expect(body().textContent).toContain('We are going home.'));
+    panel.destroy();
+    (translateMock as unknown as { __pick: (t: string) => void }).__pick('gloss');
+    missed(Date.now());
+    const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    mount({ hasWordList: true });
+    await vi.waitFor(() => expect(body().textContent).toBe('You are offline, so whole sentences cannot be translated here. Word by word is below.'));
+    expect(again()).toBeUndefined();
+    online.mockRestore();
+    resetReach();
   });
   it('without a word list the gloss is the result, as before', async () => {
     mount();

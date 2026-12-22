@@ -20,9 +20,11 @@
 //   - Stroke-order data (hanzi-writer-data on jsDelivr, the one other site whose files the app keeps): cache first in a cache
 //     of its own that no update clears, so a character opened once (or saved for offline, core/offlinePack.ts) animates offline.
 //   - An update keeps everything the device had stored (a classic, Jigmo, the name list, what "Save for offline use" saved):
-//     each file the old caches hold that is still in the app is carried into the new cache. One whose content did not change
-//     (content-hashes.json, written by the build, against the copy kept from the last install) is copied without a download;
-//     one that changed is fetched, and if that fails the old copy is kept rather than lost, so the app still works offline.
+//     each file the old caches hold is carried into the new cache. One that is this build's already (content-hashes.json,
+//     written by the build, against what the last install noted of each copy, or the copy's own bytes) is copied without a
+//     download; one that changed is fetched, and if that fails the old copy is kept rather than lost, so the app still works
+//     offline. A copy kept that way is noted as the old one it is, so the next update fetches it, also when that release
+//     changed only code and the data caches keep their names.
 //   - A new version installs in the background and waits; the page shows "Reload" and sends SKIP_WAITING. It installs only
 //     with its page and all its code: if the connection drops halfway, the install fails, the version before goes on working
 //     (offline too), and the next visit tries again from where this one stopped.
@@ -49,8 +51,13 @@ const FONT_CACHE = 'dushu-fonts-v1';
 const STROKE_CACHE = 'dushu-strokes-v1';
 const STROKE_ORIGIN = 'https://cdn.jsdelivr.net';
 const STROKE_PATH = '/npm/hanzi-writer-data@';
-/** Every stored file's content fingerprint, written by the build; kept in the static cache to compare with the next build's. */
+/**
+ * Every stored file's content fingerprint, written by the build. Install keeps a copy in the static cache, last of all and with
+ * what each stored file really is, to compare with the next build's. A copy with this header was made that way: an earlier
+ * worker stored the build's list as it came, before any file had, so what that one says of a file is checked against its bytes.
+ */
 const HASHES = 'content-hashes.json';
+const NOTED = 'X-Noted';
 /** On a first visit the page keeps the dictionary files it downloaded here (main.ts); install takes them over. */
 const FIRST_VISIT_CACHE = 'dushu-first-visit';
 const SCOPE = new URL(self.registration.scope).pathname;
@@ -87,6 +94,19 @@ async function storePage(cache) {
   await cache.put('./', res);
 }
 
+/**
+ * A stored file's fingerprint, as the build writes them (vite.config.ts). Null when its bytes cannot say: a server may unpack a
+ * .gz file on its way (vite preview does), and what is stored is then not what the build read.
+ */
+async function fingerprint(p, res) {
+  try {
+    const bytes = new Uint8Array(await res.clone().arrayBuffer());
+    if (p.endsWith('.gz') && !(bytes[0] === 0x1f && bytes[1] === 0x8b)) return null;
+    const sha = new Uint8Array(await crypto.subtle.digest('SHA-1', bytes));
+    return [...sha].map((b) => b.toString(16).padStart(2, '0')).join('').slice(0, 12);
+  } catch { return null; }
+}
+
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
     const app = await caches.open(APP_CACHE);
@@ -94,8 +114,8 @@ self.addEventListener('install', (event) => {
     // 'no-cache' asks the server whether the copy the page already downloaded is current: on a first visit the dictionary
     // comes back as "not modified" instead of a second 9 MB download, and a changed file is still never stored stale.
     const fetchFile = (cache, p) => cache.add(new Request(p, { cache: 'no-cache' }));
-    // The page and its code: a file that will not come fails the install (the version before stays, whole). Each is asked for
-    // up to three times, since one dropped request is common on a weak connection.
+    // Each file is asked for up to three times, since one dropped request is common on a weak connection. One of the page and its
+    // code that still will not come fails the install (the version before stays, whole).
     const need = async (get) => {
       for (let tries = 0; ; tries++) {
         try { return await get(); } catch (e) { if (tries >= 2 || (e && e.final)) throw e; }
@@ -119,18 +139,21 @@ self.addEventListener('install', (event) => {
     // other files, such as the list of classics), is checked with the server (a tiny "not modified" when it is current) and
     // kept, instead of downloaded again. A changed file comes back whole and is stored instead.
     const handed = await caches.open(FIRST_VISIT_CACHE);
-    // The caches of the build before: the Chinese data's and each language's. What they hold is carried over (below).
+    // The caches of the build before, the newest first: the Chinese data's and each language's. What they hold is carried over
+    // (below). This build's own may hold files too: a release that changed only code keeps their names, and an install that was
+    // stopped halfway left what had come.
     const older = [];
-    const keptPaths = [];
+    const own = new Map();
+    const heldPaths = [];
+    const langs = new Set(Object.keys(LANG_VERSIONS).map(langCache));
     for (const name of await caches.keys()) {
-      const isOld = (name.startsWith('dushu-static-') && name !== STATIC_CACHE)
-        || (name.startsWith('dushu-lang-') && !Object.keys(LANG_VERSIONS).some((id) => name === langCache(id)));
-      if (!isOld) continue;
+      const isOwn = name === STATIC_CACHE || langs.has(name);
+      if (!isOwn && !name.startsWith('dushu-static-') && !name.startsWith('dushu-lang-')) continue;
       const c = await caches.open(name);
-      older.push(c);
+      if (isOwn) own.set(name, c); else older.unshift(c);
       for (const req of await c.keys()) {
         const url = new URL(req.url);
-        if (url.origin === self.location.origin && url.pathname.startsWith(SCOPE)) keptPaths.push(relPath(url));
+        if (url.origin === self.location.origin && url.pathname.startsWith(SCOPE)) heldPaths.push(relPath(url));
       }
     }
     const priorOf = async (p) => {
@@ -158,43 +181,64 @@ self.addEventListener('install', (event) => {
       // A built file the page loaded (the reading fonts' rules): a hashed name always holds the same bytes, so it is kept as is.
       else if (isHashed(p)) await app.put(p, await handed.match(req, MATCH)).catch(() => {});
     }
-    const statics = [...new Set([...UI_FONTS, ...ZH_STATIC, ...handedPaths, ...keptPaths.filter(isStatic)])];
-    // What the last install stored, and what this build has: a file whose fingerprint is the same is copied, not downloaded.
-    let oldHashes = {};
+    const statics = [...new Set([...UI_FONTS, ...ZH_STATIC, ...handedPaths, ...heldPaths.filter(isStatic)])];
+    // What the last install noted of the files it stored, and what this build has.
+    let noted = {};
+    let sure = false;
     for (const c of [stat, ...older]) {
-      const m = await c.match(HASHES).catch(() => null);
-      if (m) { oldHashes = await m.json().catch(() => ({})); break; }
+      const m = await c.match(HASHES, MATCH).catch(() => null);
+      if (m) { noted = await m.json().catch(() => ({})); sure = m.headers.has(NOTED); break; }
     }
-    let newHashes = {};
+    let hashes = {};
     try {
-      const res = await fetch(new Request(HASHES, { cache: 'no-cache' }));
-      if (res.ok) { await stat.put(HASHES, res.clone()); newHashes = await res.json(); }
-    } catch { /* an old server without the file: every file is checked as before */ }
-    const unchanged = (p) => !!oldHashes[p] && oldHashes[p] === newHashes[p];
-    const fetchInto = async (cache, p) => {
-      try {
-        await cache.add(new Request(p, { cache: 'no-cache' }));
-        return true;
-      } catch { return false; }
+      hashes = await need(async () => { const res = await fetch(new Request(HASHES, { cache: 'no-cache' })); return res.ok ? res.json() : {}; });
+    } catch { /* no list this time: the server is asked about every file of the build before */ }
+    const listed = Object.keys(hashes).length > 0;
+    /** Whether a stored copy is this build's file: no download is needed. One that is no longer in the app stays as it is. */
+    const isCurrent = async (p, copy) => {
+      if (!hashes[p]) return listed;
+      if (sure && noted[p] === hashes[p]) return true;
+      return ((await fingerprint(p, copy)) ?? noted[p]) === hashes[p];
     };
+    const fetchInto = (cache, p) => need(() => fetchFile(cache, p)).then(() => true, () => false);
     const priors = await Promise.all(statics.map((p) => priorOf(p).catch(() => undefined)));
     // The Chinese files are precached only on a device that reads Chinese: its page handed the Chinese dictionary over, or
     // the previous offline copy kept it. A first visit in Spanish never downloads the 9 MB Chinese dictionary; if that device
     // opens Chinese later, each file is stored the first time it is fetched.
     const zh = new Set(ZH_STATIC);
     const readsChinese = statics.some((p, i) => priors[i] && zh.has(p) && p.startsWith('data/'));
-    await Promise.all(statics.map(async (p, i) => {
-      if (!priors[i] && !UI_FONTS.includes(p) && !(readsChinese && zh.has(p))) return;
-      const id = langOf(p);
-      const cache = id ? await caches.open(langCache(id)) : stat;
-      // The same content as the copy stored before: copied, no download.
-      if (priors[i] && unchanged(p)) { await cache.put(p, priors[i]).catch(() => {}); return; }
+    // One file at a time: a copy may have to be read whole to be checked, and the largest are over 10 MB.
+    const toAsk = [];
+    for (const [i, p] of statics.entries()) {
+      const prior = priors[i];
+      const name = langOf(p) ? langCache(langOf(p)) : STATIC_CACHE;
+      const mine = await own.get(name)?.match(p, MATCH).catch(() => undefined);
+      if (!mine && !prior && !UI_FONTS.includes(p) && !(readsChinese && zh.has(p))) continue;
+      if (mine && (!listed || await isCurrent(p, mine))) continue;
+      const cache = await caches.open(name);
+      if (prior && await isCurrent(p, prior)) { await cache.put(p, prior).catch(() => {}); continue; }
+      toAsk.push({ p, cache, mine, prior });
+    }
+    const kept = new Set();
+    await Promise.all(toAsk.map(async ({ p, cache, mine, prior }) => {
       // A copy the server cannot vouch for (no ETag) is asked for again: the browser's cache answers for one the page just got.
-      if (await takeOver(cache, p, priors[i]).catch(() => false)) return;
+      if (await takeOver(cache, p, prior || mine).catch(() => false)) return;
       if (await fetchInto(cache, p)) return;
       // The new copy could not be had (a weak connection): the old one is kept, so the app still works offline.
-      if (priors[i]) await cache.put(p, priors[i]).catch(() => {});
+      kept.add(p);
+      if (prior && !mine) await cache.put(p, prior).catch(() => {});
     }));
+    // Last, once every file is in place: an install that is stopped before here is taken up again by the next one. A file that
+    // was asked for is noted as what is stored now, which is not this build's if the old copy had to be kept.
+    if (listed) {
+      const now = { ...hashes };
+      for (const { p, cache } of toAsk) {
+        const copy = await cache.match(p, MATCH).catch(() => undefined);
+        const is = copy && await fingerprint(p, copy);
+        if (is) now[p] = is; else if (kept.has(p)) delete now[p];
+      }
+      await stat.put(HASHES, new Response(JSON.stringify(now), { headers: { 'Content-Type': 'application/json', [NOTED]: '1' } })).catch(() => {});
+    }
     await caches.delete(FIRST_VISIT_CACHE).catch(() => {});
     // No skipWaiting here: the page decides when to switch (see the message handler), so an update never changes
     // the app under someone who is in the middle of a chapter.
@@ -311,8 +355,9 @@ self.addEventListener('fetch', (event) => {
   } else if (path.startsWith('assets/')) {
     event.respondWith(cacheFirst(request, APP_CACHE));
   } else {
-    // The icon and manifest: fresh when online, the precached copy when not.
-    event.respondWith(fetch(request).catch(async () => (await caches.match(request, MATCH)) || Response.error()));
+    // The icon and manifest: fresh when online, the precached copy when not, or when no answer comes (the page goes on
+    // "loading" until they are here).
+    event.respondWith(networkFirst(request, APP_CACHE, 4000));
   }
 });
 

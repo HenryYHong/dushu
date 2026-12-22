@@ -209,9 +209,12 @@
 .rd-grid .rd-article .rd-pu-qc { margin-left: calc(var(--rd-pad) * -0.9em); margin-right: calc((0.5 - var(--rd-qw)) * 1em); }
 /* The cell padding a closing mark hugs belongs to a character: after another mark there is none to take back. */
 .rd-grid .rd-article .rd-pu + .rd-pu-qc { margin-left: 0; }
-/* ！ is drawn in the middle of its box where ， 。 ？ sit at the left, so in a half cell it leaves a gap before it and touches the next
-   character. Move the ink (not the box) over to the left like the others; the selection band is moved back. */
-.rd-grid .rd-article .rd-pu-b { position: relative; left: -0.3em; }
+/* Songti SC Regular draws ！ in the middle of its box where ， 。 ？ sit at the left, so in a half cell it leaves a gap before it and
+   touches the next character. Move the ink (not the box) over to the left like the others; the selection band is moved back. Its Bold
+   (headings) and the other faces draw ！ near the left already, and moved as far it lands on the character before it: how far is
+   measured in the font (--rd-bang, em; grid.ts). Unmeasured, it stays where the font has it. */
+.rd-grid .rd-article .rd-pu-b { position: relative; left: calc(var(--rd-bang, 0) * -1em); }
+.rd-grid .rd-article .rd-h .rd-pu-b { left: calc(var(--rd-bang-h, 0) * -1em); }
 /* Without the grid a browser that cannot trim the empty half of a full-width mark next to another (WebKit before text-spacing-trim) leaves a
    half-cell hole in runs like 」。 and 」，. Take that half out the way the grid does; Chrome does it itself. */
 @supports not (text-spacing-trim: normal) {
@@ -620,6 +623,10 @@ html.rd-lock, html.rd-lock body { overflow: hidden; overscroll-behavior: none; }
    in a printed book; a run of headings (the book's title, then its first part) stays together on that page. A section's number
    alone (一, 二) goes on in the page, as printed. */
 .rd-paged .rd-b:not(.rd-h) + .rd-h:not(.rd-h-num) { break-before: column; -webkit-column-break-before: always; margin-top: 0; }
+/* Its raised pinyin stands above its first line, and WebKit paints what stands above a page at the foot of the page before it (see
+   the zhuyin note above), as a row of specks. The heading starts lower by what the pinyin needs: more for a small text, whose
+   pinyin is large beside it, nothing once the lines are far enough apart. */
+.rd-paged.rd-grid .rd-b:not(.rd-h) + .rd-h:not(.rd-h-num) { padding-top: max(0em, calc((var(--rd-rt) * 0.7 - var(--rd-lh) * 0.45 + 0.705) * 1em)); }
 /* No extra air above the chapter title: the first line of a chapter's opening page sits level with the facing page. */
 .rd-paged .rd-h1 { margin: 0 0 1.1em; padding-top: 0; font-size: 1.45em; }
 .rd-paged .rd-fig { break-inside: avoid; margin: 0.6em 0; }

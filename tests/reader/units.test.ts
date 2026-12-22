@@ -172,7 +172,21 @@ describe('the stylesheets', () => {
   });
   it('closes the half-cell holes between full-width marks without the grid where the browser does not, and moves ！ over', () => {
     expect(reader).toMatch(/@supports not \(text-spacing-trim: normal\) \{[^}]*\.rd-pu-c:has\(\+ \.rd-pu\) \{ letter-spacing: -0\.5em; \}/);
-    expect(reader).toMatch(/\.rd-grid \.rd-article \.rd-pu-b \{ position: relative; left: -0\.3em; \}/);
+    // As far as its font needs (grid.ts measures it), the headings' bold on its own.
+    expect(reader).toMatch(/\.rd-grid \.rd-article \.rd-pu-b \{ position: relative; left: calc\(var\(--rd-bang, 0\) \* -1em\); \}/);
+    expect(reader).toMatch(/\.rd-grid \.rd-article \.rd-h \.rd-pu-b \{ left: calc\(var\(--rd-bang-h, 0\) \* -1em\); \}/);
+  });
+  it('starts a heading that opens a page low enough for its pinyin, which Safari would paint at the foot of the page before', () => {
+    const rule = /\.rd-paged\.rd-grid \.rd-b:not\(\.rd-h\) \+ \.rd-h:not\(\.rd-h-num\) \{ padding-top: max\(0em, calc\(\(var\(--rd-rt\) \* ([\d.]+) - var\(--rd-lh\) \* ([\d.]+) \+ ([\d.]+)\) \* 1em\)\); \}/.exec(reader);
+    expect(rule).not.toBeNull();
+    const [, rt, lh, base] = rule!.map(Number);
+    const pad = (sizePx: number, line: number) => Math.max(0, (Math.min(16, Math.max(10.5, sizePx * 0.46)) / sizePx) * rt - line * lh + base);
+    // What stood above the page in Safari, in em of the heading, with the lines at their tightest: 14, 18, 22 and 30 px text.
+    for (const [size, over] of [[14, 0.39], [18, 0.27], [22, 0.19], [30, 0.18]]) {
+      expect(pad(size, 1.9)).toBeGreaterThan(over - 0.05);
+      expect(pad(size, 1.9)).toBeLessThan(over + 0.05);
+    }
+    expect(pad(22, 2.4)).toBe(0);
   });
   it('scrolls a settings section to below the sticky preview, with no focus ring on the heading', () => {
     expect(settings).toMatch(/\.set-group \{ scroll-margin-top: calc\(var\(--nav-h\) \+ 16px \+ var\(--set-stick, 0px\)\); \}/);

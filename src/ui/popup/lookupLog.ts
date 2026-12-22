@@ -1,9 +1,10 @@
 // Remembers each word looked up in the reader, by local day, for practice (Vocabulary, Looked up). It runs after the card has
-// opened and never throws, so it can never slow a lookup down or get in its way.
+// opened and never throws, so it can never slow a lookup down or get in its way. A device with no room left is said once.
 import type { AppContext, Dictionary, Token, VocabItem } from '../../types';
 import { glossFor, headwordsFor } from './saveWord';
 import { activeEngine } from '../../lang/active';
 import { hasLetters, langVocabItem, safeLookup } from '../../lang/words';
+import { tt } from '../../i18n';
 
 /** The local day of a time, YYYY-MM-DD (the day as the reader lived it, not UTC). */
 export function localDay(ms: number): string {
@@ -23,7 +24,15 @@ export interface LookupInput {
   token?: Token;
 }
 
+let saidNotKept = false;
+
 export function logLookup(ctx: AppContext, dict: Dictionary, input: LookupInput, now = Date.now()): void {
+  const notKept = (e: unknown) => {
+    // Once is enough: the reader may look up a word a minute.
+    if (saidNotKept) return;
+    saidNotKept = true;
+    ctx.toast(e instanceof Error ? e.message : tt('Storage error'), { ms: 8000 });
+  };
   setTimeout(() => {
     try {
       const engine = activeEngine();
@@ -32,7 +41,7 @@ export function logLookup(ctx: AppContext, dict: Dictionary, input: LookupInput,
         if (!hasLetters(input.word)) return;
         const lu = safeLookup(engine, input.word, input.token, input.context?.sentence);
         const item = langVocabItem(lu, { token: input.token, context: input.context, ownGloss: input.bookGloss, now });
-        void ctx.store.lookups.log({ day: localDay(now), id: item.id, word: input.word, pinyin: item.pinyin, gloss: item.gloss, context: item.context }, now).catch(() => {});
+        void ctx.store.lookups.log({ day: localDay(now), id: item.id, word: input.word, pinyin: item.pinyin, gloss: item.gloss, context: item.context }, now).catch(notKept);
         return;
       }
       if (!/\p{Script=Han}/u.test(input.word)) return;
@@ -45,8 +54,8 @@ export function logLookup(ctx: AppContext, dict: Dictionary, input: LookupInput,
         word: input.word,
         pinyin: input.syllables.filter(Boolean).join(' ').toLowerCase(),
         gloss: input.bookGloss || glossFor(dict, input.word, input.syllables, input.around, entries),
-        context: c?.sentence ? { sentence: c.sentence, bookId: c.bookId, bookTitle: c.bookTitle, chapter: c.chapter } : undefined,
-      }, now).catch(() => {});
+        context: c?.sentence ? { sentence: c.sentence, at: c.at, bookId: c.bookId, bookTitle: c.bookTitle, chapter: c.chapter } : undefined,
+      }, now).catch(notKept);
     } catch { /* a history entry is never worth an error */ }
   }, 0);
 }

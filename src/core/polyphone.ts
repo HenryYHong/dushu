@@ -743,6 +743,8 @@ const RULES: Record<string, Rule> = {
       if (c.spellings?.na && !c.spellings.naAsWritten && naAsks(c, -1)) return 'de2';
       if (DEPENDS.test(c.nextTok) || /^(多少|多久|多长|几|一|两|三|四|五|六|七|八|九|十|百|千|万)/.test(c.nextTok)) return 'dei3';
     }
+    // 谁言寸草心，报得三春晖 (able to repay it, 游子吟): dé.
+    if (c.prevTok === '报' && /^三春/.test(c.nextTok + (c.afterTok ?? ''))) return 'de2';
     // 必得重赏, 必得此城 (will surely win: what is won ends the clause): dé; 必得跟她讲清楚, 必得是她 (must): děi.
     // 必得是凤姐儿, 必得快办, 必得早些去, 必得送命 (must): děi before 是 or what must be done soon.
     if (c.prevTok === '必' && isHan(c.nextChar)) return /^(是|快|早|先|亲|另|再|要|去|来|送命|死|速|立刻|马上|赶紧|赶快|即刻|跟|和|与|同|叫|让|请|使|等|依|照|按|用|拿|把|将)/.test(c.nextTok)
@@ -1193,6 +1195,15 @@ const RULES: Record<string, Rule> = {
   少: (c) => {
     if (has('多至很太最较减缺稀不', c.prevChar)) return 'shao3';
     return has('年女爷将校尉壮妇主儿先帅小', c.nextChar) || nextIs(c, '帝子') ? 'shao4' : usual('shao3');
+  },
+  // 乘 is shèng as the measure word of sedan chairs and carriages: 一乘小轿, 一乘八人大轿, 三四乘车, 备大轿一乘, 用车二乘，一乘载天子. The verb
+  // is chéng, also after a number (三乘五, 我一乘电车就头晕), and so are the Buddhist vehicles as they are said today (三乘妙法).
+  乘: (c) => {
+    if (!/^[数几零一二三四五六七八九十百千万两]+余?$/.test(c.prevTok) && !(c.prevTok === '余' && isNumberTok(c.tok?.(-2) ?? ''))) return undefined;
+    const vehicle = (t: string) => /(轿|轿子|轿儿|车|车子|车辆|云梯)$/.test(t);
+    const to = ahead(c, 5);
+    if (/^[，。、；：！？]?$/.test(c.nextTok)) return /[十百千数]/.test(c.prevTok) || behind(c, 5).some(vehicle) ? 'sheng4' : undefined;
+    return nextIs(c, '载') || (to.slice(0, 4).some(vehicle) && !(c.prevTok === '一' && to.includes('就'))) ? 'sheng4' : undefined;
   },
   // 骑 is jì "a horseman" after a number or a kind of rider (一骑自北而来, 单骑, 铁骑, 轻骑); qí "to ride" before what is ridden.
   // (单骑这匹马: rides this one, qí, before what is ridden.)

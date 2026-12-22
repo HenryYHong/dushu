@@ -17,6 +17,12 @@ export interface TranslationNote { kind: 'unverified'; detail: string }
  */
 export const ACCOUNT_TEXT = 600;
 
+/**
+ * Whether an answer was cut off at the model's limit: the translators then end it with " …". An answer may also end so by
+ * itself where the source trails off (German writes 他走了…… "Er ging …").
+ */
+export const cutOff = (answer: string, source: string): boolean => / …$/.test(answer) && !/(?:…|\.{3})["'”’」』）)»]*$/u.test(source.trim());
+
 // ----------------------------------------------------------------- context ---
 
 /** Keep the selected sentence, not just the beginning of a long paragraph. */
@@ -242,8 +248,9 @@ export function translationMessage(req: Pick<TranslateRequest, 'text' | 'context
 
 const NEGATION_SOURCE = /[不没沒未莫勿别別]/u;
 // Compounds that contain a negation character but do not negate: 不过 (only/but), 不如, 不但, 未必 is kept (a negation). 别 is also
-// "to part from" (别了二十余年的故乡, 告别) and "other" or "special" (别的, 特别): those are not "don't".
-const NOT_NEGATION = /不过|不過|不如|不但|不仅|不僅|不止|不管|不由|不免|不禁|不然|无论|無論|无非|無非|非常|莫非|别人|別人|不得了|没错|沒錯|[告分离離送辞辭惜永久道话話诀訣]别|[告分离離送辞辭惜永久道话話诀訣]別|别了|別了|别离|別離|别后|別後|[特区區差级級性个個类類识識鉴鑒辨派]别|[特区區差级級性个個类類识識鉴鑒辨派]別|别的|別的|别处|別處|别家|別家|别姓|別姓|别号|別號|别墅|別墅|别致|別緻/gu;
+// "to part from" (别了二十余年的故乡, 告别) and "other" or "special" (别的, 特别): those are not "don't". Nor are the words English
+// has a plain one for: 不一会 "before long", 不耐烦 "impatient", 不屑 "disdain".
+const NOT_NEGATION = /不过|不過|不一会|不一會|不一时|不一時|不多时|不多時|不耐烦|不耐煩|不屑|不如|不但|不仅|不僅|不止|不管|不由|不免|不禁|不然|无论|無論|无非|無非|非常|莫非|别人|別人|不得了|没错|沒錯|[告分离離送辞辭惜永久道话話诀訣]别|[告分离離送辞辭惜永久道话話诀訣]別|别了|別了|别离|別離|别后|別後|[特区區差级級性个個类類识識鉴鑒辨派]别|[特区區差级級性个個类類识識鉴鑒辨派]別|别的|別的|别处|別處|别家|別家|别姓|別姓|别号|別號|别墅|別墅|别致|別緻/gu;
 const NEGATION_ANSWER = /\b(?:not|no|never|none|nothing|nobody|nowhere|neither|nor|without|cannot|fail(?:ed|s|ing)?|lack(?:s|ed|ing)?|refus\w+|unable|hardly|barely|scarcely|rarely|seldom|few|little|avoid\w*|ignor\w+|stop(?:ped|s)?|can't|won't|don't|didn't|doesn't|isn't|aren't|wasn't|weren't|haven't|hasn't|hadn't|couldn't|wouldn't|shouldn't|mustn't|\w+less|un\w+|ever|any)\b|n't/i;
 
 const DIGIT: Record<string, number> = { 零: 0, 〇: 0, 一: 1, 二: 2, 两: 2, 兩: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9 };
@@ -265,17 +272,34 @@ function chineseNumber(token: string): number | null {
   return total + current;
 }
 
-/** The ways English writes a number: 12, twelve, twelfth, 12th, twenty-three, twenty three. */
+/** The ways English writes a number: 12, twelve, twelfth, 12th, twenty-three, twenty three, 3,000, three hundred and six. */
 function spellOut(n: number): string[] {
   const forms = [String(n), `${n}(?:st|nd|rd|th)`];
+  if (n >= 1000) forms.push(n.toLocaleString('en-US'));
   if (n < 20) forms.push(CARDINAL[n], ORDINAL[n]);
   else if (n < 100) {
     const tens = TENS[Math.floor(n / 10)];
     if (n % 10) forms.push(`${tens}[- ]${CARDINAL[n % 10]}`, `${tens}[- ]${ORDINAL[n % 10]}`);
     else forms.push(tens, `${tens.replace(/y$/, 'ie')}th`, `${tens.replace(/y$/, 'ie')}s`);
-  } else if (n === 100) forms.push('hundred');
-  else if (n === 1000) forms.push('thousand', '1,000');
+  } else if (n < 1_000_000) {
+    const [unit, word] = n < 1000 ? [100, 'hundred'] : [1000, 'thousand'];
+    const rest = n % unit;
+    const count = Math.floor(n / unit);
+    const head = `(?:${[...(count === 1 ? ['a'] : []), ...spellOut(count)].join('|')})[- ]${word}`;
+    if (rest) forms.push(...spellOut(rest).map(form => `${head},?[- ](?:and[- ])?${form}`));
+    // "Hundreds" and "a few thousand" say as much as the source does when it says just 百 or 千.
+    else forms.push(`${count === 1 ? word : head}(?:s|th)?`);
+    // 1,200 is "twelve hundred" too.
+    if (n > 1000 && n < 10_000 && n % 1000 >= 100 && n % 100 === 0) forms.push(`(?:${spellOut(n / 100).join('|')})[- ]hundred`);
+  }
   return forms;
+}
+
+/** The numbers a token may mean: 五七 is "five or seven", 五六十 "fifty or sixty", 十七八 "seventeen or eighteen", 三百 only 300. */
+function numbersMeant(token: string): number[] {
+  const pair = /^(.*)([一二两兩三四五六七八九])([二两兩三四五六七八九])(.*)$/u.exec(token);
+  const values = pair && (token.length === 2 || /[十百千]/.test(token)) ? [pair[1] + pair[2] + pair[4], pair[1] + pair[3] + pair[4]] : [token];
+  return values.map(chineseNumber).filter((n): n is number => n !== null);
 }
 
 const MONTHS = ['', 'January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -288,14 +312,14 @@ function sourceNumbers(text: string): { token: string; options: string[] }[] {
   const pattern = new RegExp(`([零〇一二两兩三四五六七八九十百千]+|\\d+)[多余餘来來]?(?=[${MEASURE}])`, 'gu');
   for (const match of text.matchAll(pattern)) {
     const token = match[1];
-    if (token === '一') continue; // "a bowl", "one" as an article
-    // 五七 is "five or seven" and 三五 "three or five": either number is enough.
-    const pair = /^([二三四五六七八九])([三四五六七八九])$/.exec(token);
-    if (pair) { found.push({ token, options: [...spellOut(DIGIT[pair[1]]), ...spellOut(DIGIT[pair[2]])] }); continue; }
-    const value = chineseNumber(token);
-    if (value === null || value === 0 || (token.startsWith('一') && token.length > 1 && !/[十百千]/.test(token))) continue;
-    const options = spellOut(value);
-    if (text[(match.index ?? 0) + match[0].length] === '月' && value <= 12) options.push(MONTHS[value]);
+    // "A bowl", "one" as an article; and 千百 or 百十, which count nothing: "hundreds of".
+    if (token === '一' || /^[十百千]{2,}$/.test(token)) continue;
+    if (token.startsWith('一') && token.length > 1 && !/[十百千]/.test(token)) continue;
+    // Where it may be either of two numbers, either is enough.
+    const values = numbersMeant(token);
+    if (!values.length || values.includes(0)) continue;
+    const options = values.flatMap(spellOut);
+    if (text[(match.index ?? 0) + match[0].length] === '月') options.push(...values.filter(n => n <= 12).map(n => MONTHS[n]));
     found.push({ token, options });
   }
   return found;
@@ -310,6 +334,15 @@ const UNIT_CONVERSIONS: [RegExp, RegExp, string][] = [
 export interface CheckIssue { code: 'name' | 'negation' | 'number' | 'unit' | 'chinese' | 'pinyin' | 'meta' | 'length' | 'sense'; message: string }
 
 const squash = (text: string) => text.toLowerCase().replace(/[\s'’\-]/g, '');
+
+/**
+ * Whether an answer has paragraphs the source does not: commentary, or a second draft. A blank line between the items of a
+ * numbered list (translate/meanings.ts numbered) is only how a model sets out a list, when the source is one too.
+ */
+function moreParagraphs(text: string, body: string): boolean {
+  const answer = /^1\. /.test(text) ? body.replace(/\n\s*\n(?=\s*\d{1,3}[.)] )/g, '\n') : body;
+  return /\n\s*\n/.test(answer.trim()) && !/\n\s*\n/.test(text);
+}
 
 /** Narrow, mechanical checks of a translation against its source. They find likely errors; they cannot prove a translation right. */
 export function checkTranslation(req: Pick<TranslateRequest, 'text' | 'terms' | 'lang' | 'to'>, answer: string, mode: 'translate' | 'explain' = 'translate'): CheckIssue[] {
@@ -339,9 +372,8 @@ export function checkTranslation(req: Pick<TranslateRequest, 'text' | 'terms' | 
   for (const [unit, converted, message] of UNIT_CONVERSIONS) if (unit.test(text) && converted.test(body)) issues.push({ code: 'unit', message });
   if (/[㐀-鿿]/.test(body)) issues.push({ code: 'chinese', message: 'Chinese characters were left in the translation. Translate them.' });
   else if (/\b[a-z]{2,6}[1-5]\b/i.test(body)) issues.push({ code: 'pinyin', message: 'Tone-numbered pinyin was left in the translation. Write a name in plain pinyin and translate any other word.' });
-  const paragraphs = body.trim().split(/\n\s*\n/).length;
-  if (/^\s*(?:here(?:'s| is)|translation\s*:|sure|certainly|note\s*:)|\((?:note|lit\.|literally)\b|\n\s*(?:note|notes|translator's note)\s*:|\bcorrection\b|\bcorrected (?:version|translation)\b/i.test(body)
-    || (paragraphs > 1 && !/\n\s*\n/.test(text))) {
+  if (/^\s*(?:here(?:'s| is)|translation\s*:|sure(?! enough)|certainly|note\s*:)|\((?:note|lit\.|literally)\b|\n\s*(?:note|notes|translator's note)\s*:|\bcorrection\b|\bcorrected (?:version|translation)\b/i.test(body)
+    || moreParagraphs(text, body)) {
     issues.push({ code: 'meta', message: 'Reply with one translation only: no introduction, notes, commentary, draft or correction.' });
   }
   const han = [...text].filter(c => /[㐀-鿿]/.test(c)).length;
@@ -354,9 +386,8 @@ export function checkTranslation(req: Pick<TranslateRequest, 'text' | 'terms' | 
 
 function otherChecks(lang: NonNullable<TranslateRequest['lang']>, text: string, body: string): CheckIssue[] {
   const issues: CheckIssue[] = [];
-  const paragraphs = body.trim().split(/\n\s*\n/).length;
-  if (/^\s*(?:here(?:'s| is)|translation\s*:|sure|certainly|note\s*:)|\((?:note|lit\.|literally)\b|\n\s*(?:note|notes|translator's note)\s*:|\bcorrection\b|\bcorrected (?:version|translation)\b/i.test(body)
-    || (paragraphs > 1 && !/\n\s*\n/.test(text))) {
+  if (/^\s*(?:here(?:'s| is)|translation\s*:|sure(?! enough)|certainly|note\s*:)|\((?:note|lit\.|literally)\b|\n\s*(?:note|notes|translator's note)\s*:|\bcorrection\b|\bcorrected (?:version|translation)\b/i.test(body)
+    || moreParagraphs(text, body)) {
     issues.push({ code: 'meta', message: 'Reply with one translation only: no introduction, notes, commentary, draft or correction.' });
   }
   const leftover = lang === 'ja' ? /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/u : lang === 'ru' ? /\p{Script=Cyrillic}{3,}/u : null;
@@ -508,7 +539,7 @@ function anyTargetChecks(source: NonNullable<TranslateRequest['lang']> | 'zh', t
   } else if (source === 'zh' && /\b[a-z]{2,6}[1-5]\b/i.test(body)) {
     issues.push({ code: 'pinyin', message: 'Tone-numbered pinyin was left in the translation. Write a name the usual way and translate any other word.' });
   }
-  if (body.trim().split(/\n\s*\n/).length > 1 && !/\n\s*\n/.test(text)) {
+  if (moreParagraphs(text, body)) {
     issues.push({ code: 'meta', message: 'Reply with one translation only: no introduction, notes, commentary, draft or correction.' });
   }
   return issues;

@@ -1,12 +1,13 @@
 // Flashcard review: due cards one at a time, reveal, grade with buttons or keys 1-4. The cards are the saved words that are
 // due and the words looked up while reading that are not saved or known yet (learning.ts): grading one of those saves it.
+// Under the main buttons, two quiet ones: Undo (U) takes the last answer back, and "I know this word" (K) marks the word known.
 import '../../styles/review.css';
 import { nextIntervals } from '../../core/srs';
 import { canSpeak, speak, stopSpeaking } from '../../speech/tts';
 import type { Grade, MountFn, VocabItem } from '../../types';
 import { clear, h } from '../dom';
 import { icon } from '../icons';
-import { contextEl, keptTranslation, pinyinEl, scriptView, textAttrs } from '../vocab/render';
+import { contextEl, keptTranslation, pinyinEl, placeOf, scriptView, textAttrs } from '../vocab/render';
 import { isChinese } from '../../lang/active';
 import { pageTitle } from '../pageHead';
 import { celebrate } from './celebrate';
@@ -50,11 +51,18 @@ export const mount: MountFn = (root, _params, ctx) => {
   /** The card on screen, and when the last graded one started to leave (performance.now(); -1 when none is leaving). */
   let cardEl: HTMLElement | null = null;
   let leftAt = -1;
+  /** When the card on screen took the last one's place (performance.now()). */
+  let cameAt = -Infinity;
   /** The "3 in a row" line over the card, while there is one: kept from card to card, so it eases in only when it first shows. */
   let streakEl: HTMLElement | null = null;
   let settings = ctx.settings.get();
   /** The looked-up words in this session, not saved yet: each is saved when it is first graded. */
   let unsaved = new Map<string, VocabItem>();
+  /**
+   * How to take the last answer back (undo), and whether the answer showed when it was given. `back` puts the stored word as it
+   * was, or resolves false when it has changed since. Null before the first answer and after an Undo: one step back is enough.
+   */
+  let last: { back: () => Promise<boolean>; shown: boolean } | null = null;
 
   const screen = h('div.page.rev-page');
   root.appendChild(screen);
@@ -71,6 +79,7 @@ export const mount: MountFn = (root, _params, ctx) => {
   /** `focus`: a session started from a button here (Keep going), so focus goes to its first card. */
   async function start(focus = false): Promise<void> {
     clear(screen);
+    last = null;
     let due: VocabItem[];
     try {
       const cards = await reviewCards(store, ctx.dict, Date.now());
@@ -138,21 +147,21 @@ export const mount: MountFn = (root, _params, ctx) => {
     const lang = ta.lang;
     const len = [...word].length;
     const progress = h('div.rev-progress', {
-      role: 'progressbar', 'aria-label': tt('Review progress'), 'aria-valuemin': 0, 'aria-valuemax': session.total, 'aria-valuenow': session.done,
+      role: 'progressbar', 'aria-label': tt('Review progress'), 'aria-valuemin': 0, 'aria-valuemax': session.steps, 'aria-valuenow': session.stepsDone,
       'aria-valuetext': tt('{done} of {total} done', { done: session.done, total: session.total }),
     },
-      h('div.rev-progress-fill', { style: `width:${(session.done / session.total) * 100}%` }));
+      h('div.rev-progress-fill', { style: `width:${(session.stepsDone / session.steps) * 100}%` }));
     const top = h('div.rev-top', null,
       h('a.rev-exit', { href: '#/vocab' }, icon('arrowLeft'), tt('Words')),
       h('span.rev-counter', null, tt('{done} of {total} done', { done: session.done, total: session.total })),
-      // "5 left" beside "0 of 5 done" says it twice: only when a card missed and coming back makes the two differ.
-      session.remaining !== session.total - session.done ? h('span.rev-left.muted', null, tt('{n} left', { n: session.remaining })) : null,
+      // A card answered but not done yet: a new word is asked twice, so without this a first round looks as if nothing counted.
+      session.toSeeAgain ? h('span.rev-left.muted', null, ttn(session.toSeeAgain, '{n} to see again', '{n} to see again')) : null,
     );
 
     const front = h('div.rev-front', null,
       h('div', { class: `rev-word ${ta.cls}${len > (isChinese() ? 4 : 12) ? ' rev-word-long' : len > (isChinese() ? 2 : 7) ? ' rev-word-mid' : ''}`, lang }, word),
       cur.context?.sentence
-        ? h('p', { class: `rev-ctx ${ta.cls}`, lang }, contextEl(view.text(cur.context.sentence), [cur.simp, cur.trad], 'mark', 70, cur.id))
+        ? h('p', { class: `rev-ctx ${ta.cls}`, lang }, contextEl(view.text(cur.context.sentence), [cur.simp, cur.trad], 'mark', 70, cur.id, placeOf(ctx, cur)))
         : null,
     );
     // Focus lands on the answer when it is shown (never on Again: a second Enter would grade the card).
@@ -180,7 +189,7 @@ export const mount: MountFn = (root, _params, ctx) => {
           h('span.rev-grade-iv', null, iv[g.key]),
           h('span.rev-grade-key.kbd', null, String(g.grade + 1)))));
 
-    const card = h('div.card.rev-card', {
+    const card = h(revealed ? 'div.card.rev-card.rev-card-revealed' : 'div.card.rev-card', {
       tabindex: -1, role: 'group', 'aria-label': tt('Card {n} of {total}', { n: session.done + 1, total: session.total }),
       onclick: () => { if (!revealed) reveal_(); },
     }, front, back);
@@ -188,8 +197,9 @@ export const mount: MountFn = (root, _params, ctx) => {
     if (!cardHost) { cardHost = h('div.rev-card-host'); heldCard = null; streakEl = null; }
     if (heldCard !== card) { heldCard?.remove(); heldCard = card; cardHost.append(card); }
     cardEl = card;
-    screen.append(pageTitle('review', tt('Review'), 'h1', 'rev-sr'), top, progress, cardHost, reveal, grades);
+    screen.append(pageTitle('review', tt('Review'), 'h1', 'rev-sr'), top, progress, cardHost, reveal, grades, tools(true));
     if (take) (revealed ? back : card).focus({ preventScroll: true });
+    if (moveFocus) cameAt = performance.now();
     // After a grade the next word settles in as the last card leaves. It is on the card and usable at once: only its look
     // catches up.
     if (leftAt >= 0) {
@@ -229,6 +239,14 @@ export const mount: MountFn = (root, _params, ctx) => {
   }
 
   let revealCurrent: () => void = () => {};
+
+  /** The quiet row under the main buttons, each button always at its own side: Undo once there is an answer to take back, and
+   * (under a card) "I know this word". */
+  function tools(card: boolean): HTMLElement {
+    return h('div.rev-tools', null,
+      last ? h('button.btn.btn-ghost.btn-sm.rev-undo', { type: 'button', onclick: () => void undo() }, tt('Undo'), h('span.kbd', null, 'U')) : null,
+      card ? h('button.btn.btn-ghost.btn-sm.rev-know', { type: 'button', onclick: () => void know() }, icon('checkCircle'), tt('I know this word'), h('span.kbd', null, 'K')) : null);
+  }
 
   /**
    * Three or more remembered in a row: a quiet line just over the card's top edge, in the room kept over it anyway, so nothing moves to make space for it in any language. It eases in when it first shows
@@ -295,15 +313,24 @@ export const mount: MountFn = (root, _params, ctx) => {
     stopSpeaking();
     const cur = session.current;
     const now = Date.now();
+    last = null;
     try {
       // A looked-up word joins the saved words the first time it is graded (unless it was saved meanwhile).
-      const fresh = unsaved.get(cur.id);
-      if (fresh) {
-        if (!store.vocab.has(cur.id)) await store.vocab.put({ ...fresh, addedAt: now });
-        unsaved.delete(cur.id);
-      }
+      const fresh = store.vocab.has(cur.id) ? undefined : unsaved.get(cur.id);
+      if (fresh) await store.vocab.put({ ...fresh, addedAt: now });
+      unsaved.delete(cur.id);
+      // The schedule Undo puts back; none for a word this answer saved, which is then a new card again.
+      const before = fresh ? null : (await store.vocab.get(cur.id))?.srs ?? null;
       const updated = await store.vocab.review(cur.id, g, now);
       session.answer(g, updated, now);
+      last = {
+        shown: true,
+        back: async () => {
+          if (!await store.undoReview(updated, before)) return false;
+          if (fresh) unsaved.set(cur.id, fresh);
+          return true;
+        },
+      };
     } catch (e) {
       // The word was probably removed in another tab; skip it rather than get stuck.
       console.error(e);
@@ -317,14 +344,84 @@ export const mount: MountFn = (root, _params, ctx) => {
     showCard(true);
   }
 
+  /**
+   * "I know this word": marked known just as the word card's own button marks it. A saved word's flashcard goes too, or it would
+   * keep coming due here and on every other device. It is not an answer, so the summary does not count it as one.
+   */
+  async function know(): Promise<void> {
+    // The second tap of a double tap lands on the next card's button, before anyone could have read that word.
+    if (!session?.current || busy || performance.now() - cameAt < 350) return;
+    busy = true;
+    sendOff(cardEl, 1);
+    stopSpeaking();
+    const { id, simp } = session.current;
+    const { known, vocab } = store;
+    const shown = revealed;
+    last = null;
+    try {
+      // Undo takes off only the mark made here: a word marked by hand before stays known, one learned from reading stays that.
+      const learned = known.isAuto(id);
+      const mark = learned || !known.has(id);
+      const learnedHere = learned && known.all().includes(id);
+      const card = await vocab.get(id);
+      if (mark) await known.add([id]);
+      if (card) await vocab.remove(id);
+      session.skip();
+      revealed = false;
+      last = {
+        shown,
+        back: async () => {
+          if (card && !await vocab.get(id)) await vocab.put(card);
+          if (mark) await known.remove([id]);
+          if (learnedHere) await known.add([id], { auto: true });
+          return true;
+        },
+      };
+    } catch (e) {
+      ctx.toast(tt('Could not update {word}: {error}', { word: simp, error: String(e) }));
+    } finally {
+      busy = false;
+    }
+    if (alive) showCard(true);
+  }
+
+  /** Takes the last answer (or "I know this word") back: its card is on screen again as it was, with the counts and the run. */
+  async function undo(): Promise<void> {
+    if (!session || !last || busy) return;
+    busy = true;
+    stopSpeaking();
+    const { back, shown } = last;
+    let done = false;
+    try {
+      done = await back();
+      last = null;
+    } catch (e) {
+      ctx.toast(e instanceof Error ? e.message : String(e));
+      return;
+    } finally {
+      busy = false;
+    }
+    if (!alive) return;
+    // Reviewed again since on another device or in another tab: that later answer stands, and there is nothing to take back.
+    if (!done) { screen.querySelector('.rev-undo')?.remove(); return; }
+    session.undo();
+    revealed = shown;
+    leftAt = -1;
+    showCard(true);
+  }
+
   // ----------------------------------------------------------- summary ---
   async function showSummary(): Promise<void> {
     if (!session) return;
-    const s = session.summary();
+    const over = session;
+    const s = over.summary();
     const next = await nextDueAmongAll();
     const [parts, words] = await Promise.all([reviewParts(store), store.vocab.list()]);
     const dueNow = parts.due + parts.fresh;
-    if (!alive) return;
+    // Undo meanwhile put the last card back.
+    if (!alive || session !== over || over.current) return;
+    const was = document.activeElement;
+    const take = !was || was === document.body || screen.contains(was);
     clear(screen);
     // Each number counts up from 0 as its tile eases in (motion.ts). The count is for the eye: a screen reader reads the
     // number from a hidden copy, so it never hears the numbers on the way.
@@ -336,16 +433,18 @@ export const mount: MountFn = (root, _params, ctx) => {
     };
     const whole = (n: number) => String(Math.round(n));
     const cheering = penguEl('cheer', 'rev-pengu rev-pengu-cheer');
+    const title = h('h2.rev-summary-title', { tabindex: -1 }, tt('Session complete'));
     const summary = h('div.card.rev-summary', null,
       cheering,
-      h('h2.rev-summary-title', null, tt('Session complete')),
+      title,
       h('p.muted', null, tt('{a}, {b}', { a: ttn(s.cards, '{n} card', '{n} cards'), b: ttn(s.reviews, '{n} answer', '{n} answers') })),
-      h('div.rev-stats', null,
+      // Every word known already, none answered: no numbers to show ("0% remembered" would be wrong).
+      s.reviews ? h('div.rev-stats', null,
         stat(s.recall, pct, tt('Remembered')),
         ...(settings.reviewButtons !== 'detailed'
           ? [stat(s.grades[0], whole, SIMPLE[0].label()), stat(s.grades[1] + s.grades[2] + s.grades[3], whole, SIMPLE[1].label())]
           : GRADES.map((g) => stat(s.grades[g.grade], whole, tt(g.label)))),
-      ),
+      ) : null,
       // Looked-up words are new cards, not due ones: said apart, as Vocabulary says them.
       h('p.rev-next', null, parts.due && parts.fresh
         ? ttn(parts.due, '{n} more card due now, and {fresh} new from words you looked up.', '{n} more cards due now, and {fresh} new from words you looked up.', { fresh: num(parts.fresh) })
@@ -358,7 +457,9 @@ export const mount: MountFn = (root, _params, ctx) => {
         h('a.btn.btn-ghost', { href: '#/' }, tt('Library')),
       ),
     );
-    screen.append(head(), summary);
+    screen.append(head(), summary, tools(false));
+    // The card had the focus and is gone: the title takes it, so a screen reader reads the result and Tab goes on from there.
+    if (take) title.focus({ preventScroll: true });
     // A session finished. The paper and Pengu's cheer are for one that cleared everything due, with a few cards in it; any other
     // session ends with a small hop, so the burst still means something on the 50th day (celebrate.ts).
     if (s.reviews > 0) {
@@ -372,20 +473,28 @@ export const mount: MountFn = (root, _params, ctx) => {
       });
     }
     cardHost = null;
-    session = null;
+    cardEl = null;
   }
 
   // -------------------------------------------------------------- keys ---
   function onKey(e: KeyboardEvent): void {
     if (e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented) return;
-    if (document.querySelector('dialog[open]')) return;
+    // Practice opens over the summary and has keys of its own.
+    if (document.querySelector('dialog[open], .prc-overlay')) return;
     const t = e.target as HTMLElement | null;
     if (t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) return;
+    // Undo works over the summary too: the last card's answer is as easy to get wrong as any.
+    if (e.key === 'u' || e.key === 'U') { if (!e.repeat) void undo(); return; }
     if (!session?.current) return;
-    const onControl = !!t && /^(BUTTON|A)$/.test(t.tagName);
+    // A focused button is pressed by Space and Enter, a link only by Enter: after a click on Review in the menu the focus is on
+    // that link, and Space still shows the answer.
+    const onControl = !!t && (t.tagName === 'BUTTON' || (t.tagName === 'A' && e.key === 'Enter'));
     if ((e.key === ' ' || e.key === 'Enter') && !onControl) {
       e.preventDefault();
-      if (!revealed) revealCurrent();
+      if (revealed) return;
+      // The link lets go, so the focus moves on to the answer (reveal_) and the next keys are the card's.
+      if (t?.tagName === 'A') t.blur();
+      revealCurrent();
       return;
     }
     // Simple: 1 is Forgot, and 2 (or Anki's 3 and 4) Got it.
@@ -396,6 +505,9 @@ export const mount: MountFn = (root, _params, ctx) => {
       void grade(simple ? (e.key === '1' ? SIMPLE[0].grade : SIMPLE[1].grade) : (Number(e.key) - 1) as Grade);
     } else if (e.key === 'p' || e.key === 'P') {
       speakNow();
+    } else if (e.key === 'k' || e.key === 'K') {
+      // Not while it is held down: it would mark one word after another.
+      if (!e.repeat) void know();
     }
   }
   document.addEventListener('keydown', onKey);

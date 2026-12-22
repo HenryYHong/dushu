@@ -71,6 +71,33 @@ describe('mechanical checks', () => {
     expect(check('他才二十来岁。', 'He is only in his twenties.')).toEqual([]);
     expect(check('买五七斤肉。', 'Buy five or six catties of meat.')).toEqual([]);
   });
+  it('knows hundreds and thousands in words, and that 五六十 is fifty or sixty', () => {
+    const right: [string, string][] = [
+      ['三千斤铁', 'three thousand jin of iron'], ['3000斤铁', '3,000 jin of iron'], ['三百岁', 'three hundred years old'], ['二百里', 'two hundred li away'],
+      ['一百二十里', 'one hundred and twenty li'], ['一百二十里', 'a hundred twenty li'], ['三百零六里', 'three hundred and six li'], ['一千二百里', 'twelve hundred li'],
+      ['一千二百五十里', 'one thousand two hundred and fifty li'], ['第三百回', 'the three hundredth chapter'],
+      ['五六十里', 'fifty or sixty li'], ['三五百斤', 'three to five hundred jin'], ['十七八岁', 'seventeen or eighteen'], ['两三天', 'two or three days'], ['千百年', 'hundreds of years'],
+    ];
+    for (const [zh, en] of right) expect(check(zh, en), `${zh}: ${en}`).toEqual([]);
+    for (const [zh, en] of [['三千斤铁', 'three jin of iron'], ['一百二十里', 'a hundred li'], ['三百里', 'five hundred li'], ['五六十里', 'five or six li'], ['十七八岁', 'seven or eight']]) {
+      expect(check(zh, en), `${zh}: ${en}`).toEqual(['number']);
+    }
+  });
+  it('takes blank lines between the items of a list for layout, into any language, but not a note after it', () => {
+    const list = '1. 他走了。\n2. 她来了。';
+    expect(check(list, '1. He left.\n\n2. She came.')).toEqual([]);
+    expect(check(list, '1. He left.\n\n2. She came.\n\nThe subject is implied.')).toEqual(['meta']);
+    expect(checkTranslation({ text: list, to: 'de' }, '1. Er ging.\n\n2. Sie kam.')).toEqual([]);
+    expect(checkTranslation({ text: '1. Se fue.\n2. Vino.', lang: 'es' }, '1. He left.\n\n2. She came.')).toEqual([]);
+    // A text that is no list keeps its paragraphs.
+    expect(check('他走了。', '1. He left.\n\n2. He went away.')).toContain('meta');
+  });
+  it('does not call "before long" a lost negation, or "sure enough" an introduction', () => {
+    expect(check('不一会，他走了。', 'Before long he left.')).toEqual([]);
+    expect(check('我愈不耐烦了。', 'I grew still more impatient.')).toEqual([]);
+    expect(check('果然他来了。', 'Sure enough, he came.')).toEqual([]);
+    expect(check('他来了。', 'Sure! He came.')).toEqual(['meta']);
+  });
   it('does not insist on counts of people or "a" for one', () => {
     expect(check('他们三人一起走了。', 'They left together.')).toEqual([]);
     expect(check('他买了一碗酒。', 'He bought a bowl of wine.')).toEqual([]);

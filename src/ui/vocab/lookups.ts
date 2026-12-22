@@ -6,7 +6,7 @@ import { icon } from '../icons';
 import { openWordPopup } from '../popup/popup';
 import { itemFromLookupRow } from '../popup/saveWord';
 import { localDay } from '../popup/lookupLog';
-import { contextEl, pinyinEl, scriptView, textAttrs, type ScriptView } from './render';
+import { contextEl, pinyinEl, placeOf, scriptView, textAttrs, type ScriptView } from './render';
 import { openPractice } from './practice';
 import { popIcon, redraw } from './motion';
 import { MOST_PATCHED, applyPatch, focusedRow, planPatch, refocus, type Patch } from './patch';
@@ -294,7 +294,7 @@ export function createLookupsView(ctx: AppContext): LookupsView {
       h('div.voc-main', null,
         h('div.voc-line', null, word, r.pinyin ? pinyinEl(r.pinyin, s.pinyinStyle, s.toneColors, 'voc-py') : null),
         r.gloss ? h('div.voc-gloss', null, r.gloss) : null,
-        r.context?.sentence ? h('div', { class: `voc-ctx ${ta.cls}`, lang: ta.lang }, contextEl(view.text(r.context.sentence), [shown, r.word, r.id], 'b', 90)) : null,
+        r.context?.sentence ? h('div', { class: `voc-ctx ${ta.cls}`, lang: ta.lang }, contextEl(view.text(r.context.sentence), [shown, r.word, r.id], 'b', 90, undefined, placeOf(ctx, r))) : null,
         meta ? h('div.voc-meta.muted', null, meta) : null,
       ),
       h('div.voc-side', null,

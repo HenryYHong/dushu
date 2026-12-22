@@ -50,6 +50,10 @@ const DOUBLE_TAP_PX = 48;
 /** The page lifts for a bottom sheet only after the double-tap window, so the words stay where the finger is. */
 const LIFT_HOLD_MS = 400;
 const PINYIN_CYCLE: PinyinMode[] = ['off', 'all', 'unknown', 'hsk'];
+/** A nudge this small (CSS px) leaves the same line at the top of Scroll: the reader has not moved. */
+const STILL_PX = 12;
+/** How long the place read on another device stays on offer. */
+const OFFER_MS = 12_000;
 
 const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));
 /** A whole percent as the app's language writes it: 45% in English, 45 % in French. */
@@ -152,9 +156,12 @@ export const mount: MountFn = async (root, params, ctx) => {
   await synced;
   if (!location.hash.startsWith('#/read')) return;
   const saved = await store.progress.get(book.id);
-  /** The place last saved (or the one the book opened at). Saving the same place again would make it look newer than a place
-   * read since on another device, so it is not saved again. */
-  let lastSaved = saved ? { chapter: saved.chapter, block: saved.block, offset: saved.offset ?? 0 } : { chapter: 0, block: 0, offset: 0 };
+  /** The place last saved (or the one the book opened at; time 0: none). Saving the same place again would make it look newer than
+   * a place read since on another device, so it is not saved again while the reader is still there (stillThere). `y` is how far
+   * Scroll was scrolled there. */
+  let lastSaved: Place & { percent: number; updatedAt: number; y?: number } = saved
+    ? { chapter: saved.chapter, block: saved.block, offset: saved.offset ?? 0, percent: saved.percent, updatedAt: saved.updatedAt }
+    : { chapter: 0, block: 0, offset: 0, percent: 0, updatedAt: 0 };
   const prevTitle = document.title;
   document.title = `${book.title} - LinguPengu`;
   void store.books.update(book.id, { lastOpenedAt: Date.now() }).catch(() => {});
@@ -600,16 +607,25 @@ export const mount: MountFn = async (root, params, ctx) => {
    * gets the block at the top, measured before the change, and must draw down to it before returning (the restore measures it).
    */
   function keepPlace(fn: (top: BlockState | null) => void): void {
-    const b = scrollView ? firstVisible() : null;
-    if (!b) { fn(null); return; }
-    const offset = scrollOffsetAtTop(b);
+    const v = scrollView;
+    const top = v ? firstVisible() : null;
+    if (!v || !top) { fn(null); return; }
+    const still = stillThere(v);
+    // A reader still at the place last saved keeps the line with that place: the start of the line at the top would be a little
+    // earlier after each change, and a few steps of the text size would creep a line back.
+    const at = still && (lastSaved.block > 0 || lastSaved.offset > 0) ? v.fromStored(lastSaved.block, lastSaved.offset) : null;
+    const b = at ? v.blocks[at.block] : top;
+    const offset = at ? at.offset : scrollOffsetAtTop(b);
     const lineTop = () => (offset > 0 ? view()?.rectOf(b, offset, offset + 1)?.top : undefined);
     const line = lineTop();
     const blockTop = b.el.getBoundingClientRect().top;
     fn(b);
-    if (line !== undefined && lineTop() !== undefined) { scrollToOffset(b, offset, line); return; }
-    const d = b.el.getBoundingClientRect().top - blockTop;
-    if (Math.abs(d) > 1) window.scrollBy(0, d);
+    if (line !== undefined && lineTop() !== undefined) scrollToOffset(b, offset, line);
+    else {
+      const d = b.el.getBoundingClientRect().top - blockTop;
+      if (Math.abs(d) > 1) window.scrollBy(0, d);
+    }
+    if (still) lastSaved.y = seenY = window.scrollY;
   }
 
   let menuSync: (() => void) | null = null;
@@ -728,7 +744,7 @@ export const mount: MountFn = async (root, params, ctx) => {
   async function toggleBookmark(): Promise<void> {
     const here = markOnScreen();
     if (here) { await removeBookmark(here); return; }
-    const p = currentPlace();
+    const p = currentPlace(true);
     const v = view();
     if (!p || !v) return;
     const at = v.fromStored(p.block, p.offset);
@@ -990,11 +1006,11 @@ export const mount: MountFn = async (root, params, ctx) => {
     page.append(v.el, buildEnd(index));
     chapterShown(index, v);
     clearFail(book!.id, index);
-    window.scrollTo(0, 0);
-    // The first stored block is right under the chapter title (a synthetic block): its top is the top of the chapter, title in view.
-    if (at.block !== undefined && target > v.synthetic) scrollToBlock(v.blocks[target]);
-    if (at.block !== undefined && place.offset > 0) scrollToOffset(v.blocks[target], place.offset);
+    scrollToPlace(v, { block: target, offset: place.offset });
     if (at.end) window.scrollTo(0, document.documentElement.scrollHeight);
+    seenY = window.scrollY;
+    const atSaved = !at.end && index === lastSaved.chapter && (at.block ?? 0) === lastSaved.block && (at.offset ?? 0) === lastSaved.offset;
+    lastSaved.y = atSaved ? seenY : undefined;
     updateProgressUi();
     // Record the new position even if the reader leaves without scrolling.
     window.clearTimeout(saveTimer);
@@ -1027,12 +1043,12 @@ export const mount: MountFn = async (root, params, ctx) => {
   }
 
   // ----------------------------------------------------------- switching layout
-  /** Where the reader is, in terms that survive a change of layout. */
-  function currentPlace(): Place | null {
+  /** Where the reader is, in terms that survive a change of layout; `top`: the top of the page on show, even if they are further down it. */
+  function currentPlace(top = false): Place | null {
     const v = view();
     if (!v) return null;
     if (paged) {
-      const a = pager?.anchor();
+      const a = top ? pager?.anchor() : pager?.place();
       if (!a) return null;
       const at = v.toStored(a.block, a.offset);
       return { chapter: chapterIndex, block: at.block, offset: at.offset };
@@ -1041,6 +1057,27 @@ export const mount: MountFn = async (root, params, ctx) => {
     if (!b) return { chapter: chapterIndex, block: 0, offset: 0 };
     const at = v.toStored(b.index, scrollOffsetAtTop(b));
     return { chapter: chapterIndex, block: at.block, offset: at.offset };
+  }
+
+  /**
+   * Whether the reader is still at the place last saved. Another screen, a turned device, bigger text or the pinyin puts other
+   * words at the top of the page, and that is not reading on: Pages keeps the place itself through all of them (Pager.place),
+   * and Scroll stays where it was scrolled for that place.
+   */
+  function stillThere(v: ChapterView): boolean {
+    if (lastSaved.chapter !== chapterIndex) return false;
+    if (!paged && lastSaved.y !== undefined && Math.abs(window.scrollY - lastSaved.y) < STILL_PX) return true;
+    const p = currentPlace();
+    if (!p) return false;
+    const a = v.fromStored(p.block, p.offset);
+    const b = v.fromStored(lastSaved.block, lastSaved.offset);
+    return a.block === b.block && a.offset === b.offset;
+  }
+
+  /** The place to keep or to go back to: the one last saved while the reader is still there. */
+  function placeNow(): Place | null {
+    const v = view();
+    return v && stillThere(v) ? lastSaved : currentPlace();
   }
 
   function enterPaged(): void {
@@ -1089,7 +1126,7 @@ export const mount: MountFn = async (root, params, ctx) => {
     const want = ctx.settings.get().layout === 'pages';
     if (want === paged) { applyLayout(ctx.settings.get()); return; }
     // Measured while the text still has the old layout's styles (applyLayout comes after), as is the save below.
-    const place = currentPlace() ?? { ...lastSaved };
+    const place = placeNow() ?? { ...lastSaved };
     stopChapterSpeech();
     closePopup();
     clearCursor();
@@ -1134,6 +1171,14 @@ export const mount: MountFn = async (root, params, ctx) => {
   function scrollToOffset(b: BlockState, offset: number, y = BAR_H + 16): void {
     const r = view()?.rectOf(b, offset, offset + 1);
     if (r) window.scrollBy(0, r.top - y);
+  }
+
+  /** Scroll to a place in the chapter (in the view's block numbers), its line just under the top bar. */
+  function scrollToPlace(v: ChapterView, at: { block: number; offset: number }): void {
+    window.scrollTo(0, 0);
+    // The first stored block is right under the chapter title (a synthetic block): its top is the top of the chapter, title in view.
+    if (at.block > v.synthetic) scrollToBlock(v.blocks[at.block]);
+    if (at.offset > 0) scrollToOffset(v.blocks[at.block], at.offset);
   }
 
   function ensureInView(b: BlockState, start: number): void {
@@ -1225,28 +1270,42 @@ export const mount: MountFn = async (root, params, ctx) => {
     const v = view();
     // A chapter that failed to show must not overwrite the place the reader had.
     if (!v || failing !== null) return;
-    let block: number;
-    let offset = 0;
-    if (paged) {
-      const a = pager?.anchor();
-      if (!a) return; // the pages are being set: keep the place that is saved
-      const at = v.toStored(a.block, a.offset);
-      block = at.block;
-      offset = at.offset;
-    } else {
-      const b = firstVisible();
-      const at = v.toStored(b?.index ?? 0, b ? scrollOffsetAtTop(b) : 0);
-      block = at.block;
-      offset = at.offset;
+    if (stillThere(v)) {
+      // The book can end on this screen and not on the one the place was saved on: it is finished all the same. The place keeps
+      // its time (one moment more, so the change is sent), and a place read since on another device still counts as newer.
+      if (lastSaved.updatedAt > 0 && lastSaved.percent < FINISHED_AT && percent() >= FINISHED_AT && atBookEnd()) {
+        savePlace({ ...lastSaved, percent: percent(), updatedAt: lastSaved.updatedAt + 1 });
+      }
+      return;
     }
-    if (lastSaved.chapter === chapterIndex && lastSaved.block === block && lastSaved.offset === offset) return;
-    lastSaved = { chapter: chapterIndex, block, offset };
-    const p: Progress = { bookId: book!.id, chapter: chapterIndex, block, percent: percent(), updatedAt: Date.now() };
-    if (offset > 0) p.offset = offset;
-    void store.progress.set(p).catch(() => {});
+    const p = currentPlace();
+    if (!p) return; // the pages are being set: keep the place that is saved
+    readOn = true;
+    offer = null;
+    savePlace({ ...p, percent: percent(), updatedAt: Date.now(), y: paged ? undefined : window.scrollY });
   }
+
+  let saidUnsaved = false;
+  function savePlace(next: typeof lastSaved): void {
+    const before = lastSaved;
+    lastSaved = next;
+    const p: Progress = { bookId: book!.id, chapter: next.chapter, block: next.block, percent: next.percent, updatedAt: next.updatedAt };
+    if (next.offset > 0) p.offset = next.offset;
+    store.progress.set(p).catch((e: unknown) => {
+      // The device is full, most likely: the next page, or leaving the book, tries again.
+      if (lastSaved === next) lastSaved = before;
+      // Said once a visit, and not of a save cut short because the app was put away.
+      if (saidUnsaved || document.visibilityState === 'hidden') return;
+      saidUnsaved = true;
+      ctx.toast(e instanceof Error ? e.message : tt('Storage error'), { ms: 8000 });
+    });
+  }
+
+  /** How far Scroll was scrolled when it last moved. */
+  let seenY = window.scrollY;
   const onScroll = () => {
     if (paged) return;
+    seenY = window.scrollY;
     updateProgressUi();
     window.clearTimeout(saveTimer);
     saveTimer = window.setTimeout(saveProgressNow, 600);
@@ -1607,17 +1666,60 @@ export const mount: MountFn = async (root, params, ctx) => {
     }
   };
 
-  const onVisibility = () => { if (document.visibilityState === 'hidden') saveProgressNow(); };
+  const onVisibility = () => {
+    if (document.visibilityState !== 'hidden') return;
+    // Put away while the offer was still up, it was not passed by: the other device's place stays.
+    if (offer && Date.now() < offer.until) offer = null;
+    passOffer();
+    saveProgressNow();
+  };
+
+  /** A place was saved on this visit: the reader read on here. */
+  let readOn = false;
+  /** The place another device read, on offer, when this device had read on too and had not sent it yet. */
+  let offer: { place: Progress; until: number } | null = null;
+  /** The offer was left alone: the reader stays here, so the page on show is saved again, over the place that came. */
+  function passOffer(): void {
+    if (!offer) return;
+    lastSaved = { ...offer.place, offset: offer.place.offset ?? 0 };
+    offer = null;
+  }
   // Another device read this book further (or elsewhere): offer to go there, never move the page by itself.
   const onRemoteProgress = (e: Event) => {
-    const { bookId, progress: p } = (e as CustomEvent<{ bookId: string; progress: Progress }>).detail ?? {};
+    const { bookId, progress: p, unsent } = (e as CustomEvent<{ bookId: string; progress: Progress; unsent?: true }>).detail ?? {};
     if (bookId !== book!.id || !p) return;
-    const here = currentPlace();
-    if (here && here.chapter === p.chapter && here.block === p.block && here.offset === (p.offset ?? 0)) return;
+    const here = placeNow();
+    const same = here?.chapter === p.chapter && here.block === p.block && here.offset === (p.offset ?? 0);
+    // The store holds the other device's place now, not the one last saved here.
+    lastSaved = { ...lastSaved, percent: p.percent, updatedAt: same ? p.updatedAt : 0 };
+    if (same) return;
+    // Only a page turned on this visit speaks for this device: a book just opened never takes the place of newer reading.
+    if (unsent && readOn) offer = { place: p, until: Date.now() + OFFER_MS };
     ctx.toast(tt('On another device you are {percent} through this book.', { percent: percentText(Math.round(p.percent * 100)) }), {
-      ms: 12000,
-      action: { label: tt('Go there'), run: () => void loadChapter(p.chapter, p.block > 0 || (p.offset ?? 0) > 0 ? { block: p.block, offset: p.offset } : { top: true }) },
+      ms: OFFER_MS,
+      action: {
+        label: tt('Go there'),
+        run: () => {
+          offer = null;
+          void loadChapter(p.chapter, p.block > 0 || (p.offset ?? 0) > 0 ? { block: p.block, offset: p.offset } : { top: true });
+          // Nothing was saved here since: that place is the one in the store already, and going to it is not reading on.
+          if (lastSaved.updatedAt === 0) lastSaved = { ...p, offset: p.offset ?? 0 };
+        },
+      },
     });
+  };
+
+  // A turned device (or a window made narrower) wraps Scroll's text anew, and the browser keeps the distance scrolled, not the
+  // line: a reader who was still at the place last saved is put back at it. (Pages does this itself.)
+  let width = document.documentElement.clientWidth;
+  const onResize = () => {
+    updateProgressUi();
+    if (document.documentElement.clientWidth === width) return;
+    width = document.documentElement.clientWidth;
+    const v = scrollView;
+    if (paged || !v || lastSaved.chapter !== chapterIndex || lastSaved.y === undefined || Math.abs(seenY - lastSaved.y) >= STILL_PX) return;
+    scrollToPlace(v, v.fromStored(lastSaved.block, lastSaved.offset));
+    lastSaved.y = seenY = window.scrollY;
   };
 
   rd.addEventListener('mousedown', onMouseDown);
@@ -1648,7 +1750,7 @@ export const mount: MountFn = async (root, params, ctx) => {
   window.addEventListener('pagehide', saveProgressNow);
   window.addEventListener(REMOTE_PROGRESS_EVENT, onRemoteProgress);
   window.addEventListener('scroll', onScroll, { passive: true });
-  window.addEventListener('resize', updateProgressUi);
+  window.addEventListener('resize', onResize);
 
   // ------------------------------------------------------------- first open
   const wantCh = params.ch !== undefined ? Number.parseInt(params.ch, 10) : NaN;
@@ -1804,6 +1906,7 @@ export const mount: MountFn = async (root, params, ctx) => {
     stopCoach?.();
     nameCheck?.hide();
     stopChapterSpeech();
+    passOffer();
     saveProgressNow();
     disposed = true;
     loadSeq++;
@@ -1831,7 +1934,7 @@ export const mount: MountFn = async (root, params, ctx) => {
     window.removeEventListener('pagehide', saveProgressNow);
     window.removeEventListener(REMOTE_PROGRESS_EVENT, onRemoteProgress);
     window.removeEventListener('scroll', onScroll);
-    window.removeEventListener('resize', updateProgressUi);
+    window.removeEventListener('resize', onResize);
     unsubSettings();
     unsubStore();
     learning.dispose();

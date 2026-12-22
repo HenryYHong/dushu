@@ -1156,7 +1156,6 @@
   "many": "{n} tarjetas",
   "other": "{n} tarjetas"
  },
- "{n} left": "Quedan: {n}",
  "{n} more cards due now, and {fresh} new from words you looked up.": {
   "one": "{n} tarjeta más para repasar ahora, y {fresh} por aprender, de palabras que consultaste.",
   "many": "{n} tarjetas más para repasar ahora, y {fresh} por aprender, de palabras que consultaste.",
@@ -2568,5 +2567,24 @@
  "{provider}, saved": "{provider}, guardada",
  "{texts} saved, from {books}.": "Guardado: {texts}, de {books}.",
  "“{title}” is being translated now: {done} of {total} paragraphs. This book can go next.": "“{title}” se está traduciendo ahora: {done} de {total} párrafos. Este libro puede ser el siguiente.",
- "To have sentences translated there too, open a book’s menu in the library before you go and choose Save translations.": "Para tener también las frases traducidas allí, antes de salir abre el menú de un libro en la biblioteca y elige Guardar traducciones."
+ "To have sentences translated there too, open a book’s menu in the library before you go and choose Save translations.": "Para tener también las frases traducidas allí, antes de salir abre el menú de un libro en la biblioteca y elige Guardar traducciones.",
+ "A day’s free allowance covers about {n} of these paragraphs. What is done is kept, and you can go on the next day.": "La cuota gratuita de un día alcanza para unos {n} de estos párrafos. Lo hecho se conserva y puedes seguir al día siguiente.",
+ "Cards": "Tarjetas",
+ "Choose words with the arrow keys": "Elegir palabras con las teclas de flecha",
+ "Fill the gap": "Completar el hueco",
+ "It covers this language only. Your reading streak is kept by signing in.": "Incluye solo este idioma. Tu racha de lectura se conserva si inicias sesión.",
+ "Its saved translations are deleted too.": "También se borran sus traducciones guardadas.",
+ "Not quite. It’s {word}.": "Casi. Es {word}.",
+ "Right [answer]": "Correcto",
+ "Stroke order for this character needs the internet.": "El orden de los trazos de este carácter necesita internet.",
+ "This device may be out of space. Free some up, then press again.": "Puede que a este dispositivo no le quede espacio. Libera un poco y vuelve a pulsar.",
+ "Today’s free translations are used up. They come back at {time}.": "Las traducciones gratuitas de hoy se han agotado. Vuelven a las {time}.",
+ "Waiting for the connection. {done} of {total} paragraphs are saved, and it goes on by itself.": "Esperando la conexión. Hay {done} de {total} párrafos guardados, y sigue sin que hagas nada.",
+ "blank [the gap in a sentence]": "hueco",
+ "{n} to see again": {
+  "one": "{n} por repetir",
+  "many": "{n} por repetir",
+  "other": "{n} por repetir"
+ },
+ "LinguPengu is for reading real books in {language}.": "LinguPengu sirve para leer libros reales en {language}."
 }

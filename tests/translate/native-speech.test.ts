@@ -313,12 +313,13 @@ describe('native Premium audio', () => {
   });
 
   it('gives a render time in proportion to its text, so a stalled Mac fails in seconds', async () => {
-    const timeout = vi.spyOn(AbortSignal, 'timeout');
+    const timer = vi.spyOn(globalThis, 'setTimeout');
     const run = speech.speakSequence(['你好。', '天'.repeat(100) + '。']);
     await vi.waitFor(() => expect(sent).toHaveLength(2));
-    expect(timeout).toHaveBeenCalledWith(5000 + 60 * 3);
-    expect(timeout).toHaveBeenCalledWith(5000 + 60 * 101);
-    expect(timeout).not.toHaveBeenCalledWith(35000);
+    const waits = timer.mock.calls.map((c) => c[1]);
+    expect(waits).toContain(5000 + 60 * 3);
+    expect(waits).toContain(5000 + 60 * 101);
+    expect(waits).not.toContain(35000);
     speech.stopSpeaking();
     expect(await run).toBe(false);
   });

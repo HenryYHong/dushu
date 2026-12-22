@@ -95,6 +95,21 @@ describe('local translation', () => {
     await expect(suggestMeaning('酒店', '这里有酒店。', '他们买一碗酒。', ['hotel', 'wine shop'])).rejects.toThrow('could not be confirmed');
   });
 
+  it('tells a job that can wait when no answer came or one broke off, and not when the model refused', async () => {
+    const ask = () => createLocalTranslator().translate({ text: '他回家了。', mode: 'translate' });
+    vi.stubGlobal('fetch', async () => { throw new TypeError('Load failed'); });
+    await expect(ask()).rejects.toMatchObject({ wait: 'silent', message: expect.stringContaining('Could not reach your Mac') });
+    const reply = (generate: () => Response) => vi.stubGlobal('fetch', async (url: string) => (url.endsWith('/api/tags') ? json(tags) : generate()));
+    const broken = (end: (c: ReadableStreamDefaultController) => void) => () => new Response(new ReadableStream({
+      start(c) { c.enqueue(new TextEncoder().encode('{"response":"He","done":false}\n')); setTimeout(() => end(c), 1); },
+    }));
+    for (const end of [(c: ReadableStreamDefaultController) => c.error(new TypeError('Load failed')), (c: ReadableStreamDefaultController) => c.close()]) {
+      reply(broken(end));
+      await expect(ask()).rejects.toMatchObject({ wait: 'silent', message: expect.stringContaining('ended before completion') });
+    }
+    reply(() => new Response('{"error":"out of memory"}\n'));
+    await expect(ask()).rejects.not.toHaveProperty('wait');
+  });
   it('streams a response even when a JSON line is split across network chunks', async () => {
     const encoder = new TextEncoder();
     vi.stubGlobal('fetch', vi.fn(async (url: string) => {

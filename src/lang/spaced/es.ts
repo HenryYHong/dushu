@@ -12,6 +12,7 @@ const stripStress = (s: string): string => s.normalize('NFD').replace(/[\u0300\u
 export const SPANISH: SpacedLang = {
   id: 'es',
   script: 'latin',
+  prior: true,
   enclitics: ['me', 'te', 'se', 'nos', 'os', 'le', 'les', 'lo', 'la', 'los', 'las'],
   // Spellings of Cervantes's time, for a word no dictionary has as printed: f where we write h (ferido, fecho, fermosa are
   // herido, hecho, hermosa), the old second person plural in -edes, -ades (habedes, sabedes: habéis, sabéis), estr- where we

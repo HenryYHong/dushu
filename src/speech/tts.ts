@@ -2,7 +2,7 @@
 import { detectScript } from '../core/text';
 import { timeLimit } from '../core/timeLimit';
 import { bridgeFetch, hasMacBridge } from '../core/macBridge';
-import { cloudFetch, cloudReachable, cloudSession } from '../core/cloud';
+import { cloudFetch, cloudReachable, cloudSession, missed } from '../core/cloud';
 import { isChinese as readingChinese, lang as readingLang } from '../lang/active';
 import { langName, tt } from '../i18n';
 
@@ -310,16 +310,20 @@ async function renderNative(text: string, voice: SpeechSynthesisVoice, signal: A
 
 /** The sync server reads a sentence. Its answer is the model's own, { audio: base64 WAV }: decoded here, not on the server. */
 async function renderAccount(text: string, signal: AbortSignal): Promise<{ blob: Blob; marks: Marks }> {
+  const limit = timeLimit(renderTimeout(text) + 10_000, signal);
   let response: Response | null;
   try {
-    response = await cloudFetch('/speech', { method: 'POST', signal: timeLimit(renderTimeout(text) + 10_000, signal),
+    response = await cloudFetch('/speech', { method: 'POST', signal: limit,
       headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) });
   } catch (error) {
     if (signal.aborted) throw error;
     throw new Error(tt('Could not reach the sync server to read aloud.'));
   }
   if (!response) throw new Error(tt('This device is signed out, so the account voice cannot read.'));
+  const answeredAt = Date.now();
   const data = await response.json().catch(() => null) as { audio?: unknown; error?: unknown } | null;
+  // The audio began to come and then stopped: the next Read goes straight to this device's voice, as when nothing comes.
+  if (!data && limit.aborted && !signal.aborted) missed(answeredAt);
   if (!response.ok || typeof data?.audio !== 'string') throw new Error(typeof data?.error === 'string' ? data.error : tt('The account voice could not prepare audio.'));
   const bin = atob(data.audio);
   const bytes = new Uint8Array(bin.length);

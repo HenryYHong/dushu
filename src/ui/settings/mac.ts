@@ -34,7 +34,8 @@ export function macRows(params: Record<string, string>): { rows: HTMLElement[]; 
       say(tt('Connected. Claude, the local model, Premium voices and your books now use your Mac ({host}).', { host: host(origin) }), 'good');
       return true;
     } catch (e) {
-      const network = e instanceof TypeError || (e as { name?: string })?.name === 'TimeoutError';
+      // Nobody can stop this check, so an AbortError is Safari's name for one that ran out of time.
+      const network = e instanceof TypeError || ['TimeoutError', 'AbortError'].includes((e as { name?: string })?.name ?? '');
       say(network ? tt('Could not reach your Mac. Check that Tailscale is on for this device and that the Mac is awake.') : e instanceof Error ? e.message : tt('Could not connect.'), 'bad');
       return false;
     } finally { connectBtn.disabled = false; paint(); }

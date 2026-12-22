@@ -77,7 +77,9 @@ export function createLookup(host: LookupHost): Lookup {
     const next = toks.find((t) => t.start >= e);
     const word = b.text.slice(s, e);
     const token = toks.find((t) => t.start === s && t.end === e && isWord(t));
-    const sentence = sentenceAround(b.text, s).text;
+    const around = sentenceAround(b.text, s);
+    const sentence = around.text;
+    const at = s - around.start;
     active = { bi: b.index, s, e, kind: 'word' };
     const seq = ++openSeq;
     const getAnchor = () => v.rectOf(b, s, e);
@@ -93,7 +95,7 @@ export function createLookup(host: LookupHost): Lookup {
       anchor,
       getAnchor,
       keepAnchorVisible: true,
-      context: { sentence, paragraph: b.text, bookId: book.id, bookTitle: book.title, chapter: host.chapterIndex() },
+      context: { sentence, at, paragraph: b.text, bookId: book.id, bookTitle: book.title, chapter: host.chapterIndex() },
       prev: prev?.text,
       next: next?.text,
       onStep: (dir) => step(dir),
@@ -113,7 +115,7 @@ export function createLookup(host: LookupHost): Lookup {
       const lex = host.lexicon();
       const entry = lex && (lex.get(word) ?? lex.get(dict.toSimplified(word)) ?? lex.get(dict.toTraditional(word)));
       logLookup(ctx, dict, { word, token: token?.kind === 'word' ? token : undefined, syllables: token?.pinyin ?? [], around: { prev: prev?.text, next: next?.text }, bookGloss: entry?.gloss,
-        context: { sentence, bookId: book.id, bookTitle: book.title, chapter: host.chapterIndex() } });
+        context: { sentence, at, bookId: book.id, bookTitle: book.title, chapter: host.chapterIndex() } });
     }
   }
 

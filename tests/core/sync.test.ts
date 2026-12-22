@@ -150,6 +150,33 @@ describe('sync between two devices', () => {
     expect(await b.progress.get(bb.id)).toMatchObject({ chapter: 1, block: 1 });
   });
 
+  it('says when the place it brings replaces one read here that was not sent yet', async () => {
+    const m = mac();
+    const [a, b] = [await open(), await open()];
+    const [ba, bb] = [await a.books.add(book()), await b.books.add(book())];
+    const [sa, sb] = [device(a, m), device(b, m)];
+    await Promise.all([sa.run(), sb.run()]);
+    const heard: { unsent?: true }[] = [];
+    const listen = (e: Event) => heard.push((e as CustomEvent).detail);
+    window.addEventListener(REMOTE_PROGRESS_EVENT, listen);
+    try {
+      // Read here with no connection, then a little later on the other device.
+      m.down = true;
+      await b.progress.set({ bookId: bb.id, chapter: 1, block: 0, percent: 0.8, updatedAt: 2_000_000 });
+      await sb.run();
+      m.down = false;
+      await a.progress.set({ bookId: ba.id, chapter: 0, block: 0, offset: 3, percent: 0.2, updatedAt: 3_000_000 });
+      await sa.run(); await sb.run();
+      expect(await b.progress.get(bb.id)).toMatchObject({ chapter: 0, offset: 3 });
+      expect(heard).toEqual([expect.objectContaining({ bookId: bb.id, unsent: true })]);
+      // A place the other devices had heard of: nothing here is lost.
+      await a.progress.set({ bookId: ba.id, chapter: 0, block: 0, offset: 5, percent: 0.3, updatedAt: 4_000_000 });
+      await sa.run(); await sb.run();
+      expect(heard).toHaveLength(2);
+      expect(heard[1].unsent).toBeUndefined();
+    } finally { window.removeEventListener(REMOTE_PROGRESS_EVENT, listen); }
+  });
+
   it('keeps a place for a book that is not on the device yet, and uses it when the book arrives', async () => {
     const m = mac();
     const [a, b] = [await open(), await open()];

@@ -107,19 +107,22 @@ describe('keeping the place in Scroll', () => {
   it('a text size step keeps the top line where it was, deep inside a long paragraph', async () => {
     const { ctx, meta } = await setup();
     await open(ctx, meta.id);
-    await readAt(ctx, meta.id, LONG, 16 * perLine());
+    const before = await readAt(ctx, meta.id, LONG, 16 * perLine());
+    const at = before.offset!;
     for (const k of [']', ']', '[']) {
-      // The first character of the line under the bar stays at the same height (the line re-wraps around it).
-      const top = topLine()!;
-      const y = lineY(top.b, top.o);
+      // The character the place was saved at stays at the same height (its line re-wraps around it).
+      const y = lineY(LONG, at);
       key(k);
-      expect(Math.abs(lineY(top.b, top.o) - y)).toBeLessThanOrEqual(1);
+      expect(Math.abs(lineY(LONG, at) - y)).toBeLessThanOrEqual(1);
     }
     expect(ctx.settings.get().scrollFontSize).toBe(30);
     await tick(700);
+    // The line with the saved place is still the one at the top, and nothing was read, so the place is not saved again.
     const top = topLine()!;
     expect(top.b).toBe(LONG);
-    expect(place(await ctx.store.progress.get(meta.id))).toEqual({ chapter: 0, block: LONG - 1, offset: top.o });
+    expect(top.o).toBeLessThanOrEqual(at);
+    expect(top.o + perLine()).toBeGreaterThan(at);
+    expect(await ctx.store.progress.get(meta.id)).toEqual(before);
   });
 
   it('a book left at the very top of a chapter reopens with the chapter title in view', async () => {
