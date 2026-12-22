@@ -10,7 +10,7 @@ import type { AppContext, LookupRow, VocabItem } from '../../types';
 import { clear, h } from '../dom';
 import { icon } from '../icons';
 import { itemFromLookupRow } from '../popup/saveWord';
-import { canSpeak, listChineseVoices, listVoicesFor, speak, stopSpeaking } from '../../speech/tts';
+import { canSpeak, listChineseVoices, listVoicesFor, primeSpeech, speak, stopSpeaking } from '../../speech/tts';
 import { goalMessage, startReadingClock } from '../../core/readingClock';
 import { isChinese, lang, langId } from '../../lang/active';
 import { detectScript } from '../../core/text';
@@ -113,6 +113,7 @@ export function openPractice(ctx: AppContext, words: LookupRow[], title: string,
     card.classList.toggle('prc-hear', m === 'listen');
     card.classList.toggle('prc-write', m === 'write');
     for (const x of MODES) modeBtns[x].setAttribute('aria-pressed', String(x === m));
+    if (picked) primeSpeech();
     if (picked) { try { localStorage.setItem(MODE_KEY, m); } catch { /* it opens as cards next time */ } }
     begin(words);
   }
@@ -630,7 +631,10 @@ export function openPractice(ctx: AppContext, words: LookupRow[], title: string,
   document.addEventListener('keydown', onKey, true);
   offerModes();
   // Asked now, so the first word of Listen does not wait: on Wi-Fi with no internet the answer takes a moment.
-  if (!modeBtns.listen.hidden) void hasVoice();
+  if (!modeBtns.listen.hidden) {
+    primeSpeech();
+    void hasVoice();
+  }
   const kept = savedMode();
   setMode(modeBtns[kept].hidden ? 'cards' : kept);
   // Another language finds a word's other forms with its engine, which may still be loading.

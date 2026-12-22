@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { isReadingAloud, pauseSpeaking, pickVoice, resumeSpeaking, speakSequence, stopSpeaking, voiceLabel } from '../../src/speech/tts';
+import { isReadingAloud, pauseSpeaking, pickVoice, primeSpeech, resumeSpeaking, speakSequence, stopSpeaking, voiceLabel } from '../../src/speech/tts';
 
 const v = (name: string, lang: string, localService = true) => ({ name, lang, voiceURI: name, localService, default: false }) as SpeechSynthesisVoice;
 const voices = [v('Alex', 'en-US'), v('Meijia', 'zh-TW'), v('Tingting', 'zh-CN'), v('Google', 'zh_CN', false), v('Sinji', 'zh-HK')];
@@ -58,6 +58,27 @@ describe('chapter speech', () => {
     expect(await speakSequence(['第一段。', '第二段。'], {}, i => positions.push(i))).toBe(true);
     expect(spoken).toEqual(['第一段。', '第二段。']);
     expect(positions).toEqual([0, 1]);
+  });
+
+  it('on an iPad starts the voice inside the tap with nothing to say, since a first speak() after a wait is dropped there', async () => {
+    const spoken: string[] = [];
+    vi.stubGlobal('SpeechSynthesisUtterance', class { onend: (() => void) | null = null; constructor(public text: string) {} });
+    vi.stubGlobal('speechSynthesis', {
+      getVoices: () => voices, speaking: false, cancel: vi.fn(),
+      speak: (u: SpeechSynthesisUtterance) => { spoken.push(u.text); queueMicrotask(() => u.onend?.(new Event('end') as SpeechSynthesisEvent)); },
+    });
+    vi.stubGlobal('navigator', { userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X) Safari', maxTouchPoints: 5 });
+    const run = speakSequence(['第一段。']);
+    // Before anything was waited for.
+    expect(spoken).toEqual(['']);
+    expect(await run).toBe(true);
+    expect(spoken).toEqual(['', '第一段。']);
+    primeSpeech();
+    expect(spoken).toEqual(['', '第一段。', '']);
+    // Elsewhere nothing is said that was not asked for.
+    vi.stubGlobal('navigator', { userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X) Chrome', maxTouchPoints: 0 });
+    primeSpeech();
+    expect(spoken).toHaveLength(3);
   });
 
   it('stops pending speech without starting the next paragraph', async () => {

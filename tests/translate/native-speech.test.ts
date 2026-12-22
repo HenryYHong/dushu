@@ -53,9 +53,10 @@ describe('native Premium audio', () => {
     const speak = vi.fn();
     Object.assign(speechSynthesis, { speak });
     const run = speech.speakSequence(['你好。']);
-    await vi.waitFor(() => expect(speak).toHaveBeenCalledOnce());
-    expect(speak.mock.calls[0][0].voice.voiceURI).toBe('compact');
-    speak.mock.calls[0][0].onend();
+    // The first is the silent one that starts the voice inside the tap.
+    await vi.waitFor(() => expect(speak).toHaveBeenCalledTimes(2));
+    expect(speak.mock.calls[1][0].voice.voiceURI).toBe('compact');
+    speak.mock.calls[1][0].onend();
     expect(await run).toBe(true);
     expect(sent).toHaveLength(0);
   });

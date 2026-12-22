@@ -353,11 +353,24 @@ export function estimateMarks(text: string, words: number[], ms: number): Marks 
 
 const SILENCE = 'data:audio/wav;base64,UklGRkQDAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YSADAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA==';
 
+/** iPadOS can use a desktop user agent. */
+const touchApple = (): boolean => typeof navigator !== 'undefined'
+  && (/iPad|iPhone|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1));
+
+/**
+ * Lets the page speak with the device's voices from now on. On an iPad or iPhone the first speak() of a page is dropped unless it comes
+ * straight from a tap, and the voices are asked for first, or a word is said by itself later (Listen in Practice). Call it in the
+ * tap: a text of nothing ends at once, and nothing is heard.
+ */
+export function primeSpeech(): void {
+  if (!touchApple() || !canSpeak() || speechSynthesis.speaking) return;
+  try { speechSynthesis.speak(new SpeechSynthesisUtterance('')); } catch { /* the button beside the word still says it */ }
+}
+
 function primeTouchAudio(): HTMLAudioElement | undefined {
-  // iPadOS can use a desktop user agent. Start the same media element inside the tap,
+  // Start the same media element inside the tap,
   // before voice discovery/rendering yields; reuse it throughout this reading run.
-  if (typeof navigator === 'undefined' || typeof Audio === 'undefined'
-    || !(/iPad|iPhone|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1))) return;
+  if (typeof Audio === 'undefined' || !touchApple()) return;
   // A tenth of a second of silence (8 kHz, 8-bit): WebKit would not decode the one-sample clip this used to be.
   const audio = new Audio(SILENCE);
   void audio.play().catch(() => {});
@@ -473,6 +486,7 @@ export async function speakSequence(
   if (!canSpeak() || !parts.some(p => p.trim())) return false;
   stopSpeaking();
   const touchAudio = primeTouchAudio();
+  primeSpeech();
   const mine = generation;
   const lang = opts?.lang ?? (!readingChinese() ? readingLang().tag : detectScript(parts.join('')) === 'traditional' ? 'zh-TW' : 'zh-CN');
   const spaced = !/^(zh|cmn|yue|ja)\b/.test(norm(lang));
