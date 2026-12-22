@@ -33,6 +33,21 @@ export async function reviewCount(store: Store, now = Date.now()): Promise<numbe
   return due + fresh;
 }
 
+/** Words in one practice run. */
+export const PRACTICE_SIZE = 20;
+
+/**
+ * Saved words to practice when none is due, the shakiest first: forgotten most often, then the shortest interval, then the newest.
+ * As rows for the practice run (ui/vocab/practice.ts), which never touches the schedule. Of equally shaky words, those graded
+ * longest ago come first, so a second run is not the same twenty.
+ */
+export function practiceRows(items: readonly VocabItem[], n = PRACTICE_SIZE): LookupRow[] {
+  return [...items]
+    .sort((a, b) => b.srs.lapses - a.srs.lapses || a.srs.interval - b.srs.interval || (a.srs.last ?? 0) - (b.srs.last ?? 0) || b.addedAt - a.addedAt)
+    .slice(0, n)
+    .map((v) => ({ day: '', id: v.id, word: v.simp, pinyin: v.pinyin, gloss: v.gloss, count: 1, first: v.addedAt, last: v.addedAt, ...(v.context ? { context: v.context } : {}) }));
+}
+
 export interface ReviewCards {
   due: VocabItem[];
   /** Looked-up words as new cards, not saved yet (Review saves each one when it is graded). */

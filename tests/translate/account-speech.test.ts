@@ -51,6 +51,8 @@ beforeEach(async () => {
   vi.spyOn(URL, 'createObjectURL').mockImplementation((b) => { blobs.push(b as Blob); return 'blob:test'; });
   vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
   vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+    // "Can the server be reached?" (core/cloud.ts cloudReachable), asked before its voice is used.
+    if (new URL(url).pathname === '/') return new Response('{"app":"dushu-sync"}');
     asked.push({ url, auth: new Headers(init?.headers).get('Authorization'), text: JSON.parse(String(init?.body ?? '{}')).text });
     return answer();
   }));

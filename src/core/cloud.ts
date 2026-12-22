@@ -170,5 +170,51 @@ export function cloudFetch(path: string, init: RequestInit = {}): Promise<Respon
   const s = cloudSession();
   const base = cloudBase();
   if (!s || !base) return null;
-  return fetch(`${base}${path}`, { ...init, credentials: 'omit', headers: { ...(init.headers as Record<string, string> | undefined), Authorization: `Bearer ${s.token}` } });
+  const sent = fetch(`${base}${path}`, { ...init, credentials: 'omit', headers: { ...(init.headers as Record<string, string> | undefined), Authorization: `Bearer ${s.token}` } });
+  sent.then(heard, notHeard);
+  return sent;
+}
+
+// ------------------------------------------------------------- reach ---
+// Whether the sync server can be reached now. navigator.onLine says only that there is a network: on a plane's Wi-Fi with no
+// internet, behind a hotel's sign-in page, or where the server is blocked, it stays true while every request hangs. So what
+// asks the account for something the device can do another way (a translation, reading aloud) asks here first, and goes on
+// without it after a few seconds, once, rather than on every tap.
+
+/** How long the server counts as out of reach after a request it did not answer, before it is tried again. */
+export const DOWN_MS = 30_000;
+/** How long one answer counts as "it can be reached", with no question of its own. */
+const UP_MS = 120_000;
+/** How long the question waits. */
+export const REACH_TIMEOUT_MS = 4000;
+let heardAt = 0;
+let missedAt = 0;
+let asking: Promise<boolean> | null = null;
+
+function heard(): void { heardAt = Date.now(); missedAt = 0; }
+/** A request that got no answer. One the app itself stopped (Stop, another word tapped) says nothing about the server. */
+function notHeard(e: unknown): void { if ((e as { name?: string } | null)?.name !== 'AbortError') missedAt = Date.now(); }
+
+/** Forget what is known (tests, and the connection coming back). */
+export function resetReach(): void { heardAt = 0; missedAt = 0; asking = null; }
+globalThis.addEventListener?.('online', resetReach);
+globalThis.addEventListener?.(CLOUD_EVENT, resetReach);
+
+/** Whether the sync server is known to be out of reach: there is no network, or a request in the last half minute got no answer. */
+export function cloudDown(now = Date.now()): boolean {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return true;
+  return missedAt > heardAt && now - missedAt < DOWN_MS;
+}
+
+/** Whether the sync server answers: what is known from the last two minutes, else one small question that waits 4 s at most. */
+export function cloudReachable(): Promise<boolean> {
+  if (cloudDown()) return Promise.resolve(false);
+  if (heardAt && Date.now() - heardAt < UP_MS) return Promise.resolve(true);
+  const base = cloudBase();
+  if (!base) return Promise.resolve(false);
+  // no-cors: any answer at all will do, and nothing of it is read.
+  asking ??= fetch(`${base}/`, { mode: 'no-cors', credentials: 'omit', signal: AbortSignal.timeout(REACH_TIMEOUT_MS) })
+    .then(() => { heard(); return true; }, () => { missedAt = Date.now(); return false; })
+    .finally(() => { asking = null; });
+  return asking;
 }

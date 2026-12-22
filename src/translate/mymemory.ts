@@ -2,6 +2,7 @@
 // CORS: the API answers with `access-control-allow-origin: *` (checked with curl), so browsers can call it.
 // Never add the `de=` email parameter.
 import type { TranslateRequest, Translator } from '../types';
+import { timeLimit } from '../core/timeLimit';
 import { chunkText } from './chunk';
 import { isChinese, lang, langId } from '../lang/active';
 import { chunkJoiner, targetFor, targetLanguage } from './targets';
@@ -44,9 +45,9 @@ async function translateChunk(
   const url = `${ENDPOINT}?q=${encodeURIComponent(chunk)}&langpair=${encodeURIComponent(`${from}|${to}`)}`;
   let res: Response;
   try {
-    res = await fetchFn(url, { signal });
+    res = await fetchFn(url, { signal: timeLimit(20_000, signal) });
   } catch (e) {
-    if ((e as { name?: string })?.name === 'AbortError') throw e;
+    if (signal?.aborted || (e as { name?: string })?.name === 'AbortError') throw e;
     throw new Error(tt('Could not reach MyMemory. Check your connection.'));
   }
   if (res.status === 429) throw new Error(tt(QUOTA_MESSAGE));
@@ -83,7 +84,7 @@ export function createMyMemoryTranslator(deps: { fetch?: typeof fetch } = {}): T
       // Japanese and Chinese put no space between sentences, so neither between chunks (chunkJoiner).
       const joiner = chunkJoiner(target.code);
       const parts: string[] = [];
-      for (const chunk of chunkText(req.text, MAX_CHUNK)) {
+      for (const chunk of chunkText(req.text, MAX_CHUNK, lang().spaced)) {
         if (opts?.signal?.aborted) throw new DOMException('Translation canceled', 'AbortError');
         parts.push(await translateChunk(chunk, bookSource(), to, opts?.signal, fetchFn));
         opts?.onDelta?.(parts.join(joiner));

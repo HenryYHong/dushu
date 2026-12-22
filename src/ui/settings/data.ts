@@ -15,6 +15,11 @@ import { OWNER_KEY, SESSION_KEY, URL_KEY } from '../../core/cloud';
 import { DECLINED_KEY, STORE_KEY as MAC_BRIDGE_KEY, connectedMac, isMacOrigin } from '../../core/macBridge';
 import { langName, num, tt, ttn, uiLocale } from '../../i18n';
 import { packFiles, savePack, storedCount, type PackFile } from '../../core/offlinePack';
+import { forgetTranslations, savedCounts } from '../../core/savedTranslations';
+import { keepAwake } from '../../core/keepAwake';
+import { chromeSupported, getTranslator } from '../../translate';
+import { listChineseVoices, listVoicesFor, voiceLabel } from '../../speech/tts';
+import { onIPhoneOrIPad } from '../fullscreen';
 import { fetchDataText } from '../../core/dataFetch';
 
 /**
@@ -92,6 +97,7 @@ export async function eraseAllData(ctx: AppContext): Promise<void> {
 }
 
 async function erase(ctx: AppContext): Promise<void> {
+  await forgetTranslations(langId());
   if (!isChinese()) {
     await ctx.store.wipe();
     const own = `dushu.${langId()}.`;
@@ -131,13 +137,21 @@ async function wipe(ctx: AppContext): Promise<void> {
  * (an iPad on a plane), not only the parts opened before. Says how much is saved when Settings opens, and the progress while
  * saving; a second press goes on from where it stopped.
  */
-function offlineRow(): HTMLElement {
+function offlineRow(ctx: AppContext): HTMLElement {
   // This library first, then every other language the reader is learning (the welcome's plan): one press for all of them.
   const here = lang().id;
   const langs = [here, ...getPlan().langs.filter((l): l is LangId => isLangId(l) && l !== here)];
   const languages = new Intl.ListFormat(uiLocale(), { type: 'conjunction' }).format(langs.map((l) => langName(l, LANGS[l].name)));
   const btn = h('button.btn.btn-sm', { type: 'button' }, icon('download'), tt('Save for offline use')) as HTMLButtonElement;
   const line = h('div.set-help.set-offline-status', { role: 'status', 'aria-live': 'polite' });
+  // What a trip needs, one line each: what is here, and for what is not, how to get it.
+  const checks = h('ul.set-ready', { 'aria-label': tt('What works with no connection') });
+  const showChecks = async (): Promise<void> => {
+    const items = await readiness(ctx).catch(() => []);
+    checks.replaceChildren(...items.map((it) => h('li', { class: it.ok ? 'set-ready-ok' : 'set-ready-no' },
+      icon(it.ok ? 'check' : 'info'), h('span', null, h('b', null, it.name), ' ', it.line))));
+  };
+  void showChecks();
   let files: PackFile[] | null = null;
   const list = async (): Promise<PackFile[]> => {
     if (files) return files;
@@ -172,6 +186,8 @@ function offlineRow(): HTMLElement {
     }
     btn.disabled = true;
     line.textContent = tt('Getting the list of files…');
+    // An iPad that locks its screen stops the saving.
+    const sleep = keepAwake();
     try {
       const f = await list();
       const r = await savePack(f, (p) => {
@@ -183,7 +199,9 @@ function offlineRow(): HTMLElement {
     } catch {
       line.textContent = tt('Could not save for offline use. Check the connection and press again.');
     } finally {
+      sleep();
       btn.disabled = false;
+      void showChecks();
     }
   });
   const what = langs.includes('zh')
@@ -191,8 +209,43 @@ function offlineRow(): HTMLElement {
     : langs.includes('ja')
       ? tt('Saves the dictionary, every classic and the fonts for {languages} on this device, so they work with no connection.', { languages })
       : tt('Saves the dictionary and every classic for {languages} on this device, so they work with no connection.', { languages });
-  return row(tt('Use offline'), `${what} ${tt('Translating whole sentences (except word by word and Chrome’s own translator), finding new books and sync still need the internet.')}`,
-    h('div.set-offline', null, btn, line));
+  return h('div.set-offline-row', null,
+    row(tt('Use offline'), `${what} ${tt('Finding new books and sync still need the internet.')}`, h('div.set-offline', null, btn, line)),
+    checks);
+}
+
+interface Ready { ok: boolean; name: string; line: string }
+
+/** What this library has for reading with no connection, beside its files: books, a voice, translations, and a browser that keeps them. */
+export async function readiness(ctx: AppContext): Promise<Ready[]> {
+  const L = lang();
+  const [books, voices, saved, chrome, kept] = await Promise.all([
+    ctx.store.books.list(),
+    (isChinese() ? listChineseVoices() : listVoicesFor(L.tag)).catch(() => []),
+    savedCounts(L.id).catch(() => ({ texts: 0, books: 0 })),
+    chromeSupported() ? getTranslator('chrome', ctx.settings.get(), ctx.dictSync()).availability().catch(() => 'no' as const) : 'no' as const,
+    navigator.storage?.persisted?.().catch(() => false) ?? false,
+  ]);
+  const language = langName(L.id, L.name);
+  // Only a voice of this device speaks offline: the Mac's and the account's are made elsewhere.
+  const own = voices.find((v) => v.localService && !/^dushu-/.test(v.voiceURI));
+  const out: Ready[] = [
+    { ok: books.length > 0, name: tt('Books'), line: books.length ? ttn(books.length, '{n} book on this device.', '{n} books on this device.') : tt('None yet. Add the ones you want to read.') },
+    { ok: !!own, name: tt('Voice'), line: own ? voiceLabel(own) : onIPhoneOrIPad()
+      ? tt('No {language} voice on this device. Get one in Settings > Accessibility > Read & Speak.', { language })
+      : tt('No {language} voice on this device. Get one in your computer’s settings for spoken content.', { language }) },
+    chrome === 'yes'
+      ? { ok: true, name: tt('Translations'), line: tt('Chrome translates on this device.') }
+      : { ok: saved.texts > 0, name: tt('Translations'), line: (saved.texts
+        ? tt('{texts} saved, from {books}.', { texts: ttn(saved.texts, '{n} paragraph or sentence', '{n} paragraphs and sentences'), books: ttn(saved.books, '{n} book', '{n} books') })
+        : tt('None saved yet.')) + ' ' + tt('To save more, open a book’s menu in the library and choose Save translations.') },
+  ];
+  if (typeof navigator.storage?.persisted === 'function') {
+    out.push({ ok: kept, name: tt('Storage'), line: kept ? tt('The browser keeps all of this.')
+      : onIPhoneOrIPad() ? tt('Safari may clear this if you don’t open it for a week. Add LinguPengu to the Home Screen and open it from there to keep it.')
+      : tt('The browser may clear this if it runs low on space.') });
+  }
+  return out;
 }
 
 export function dataGroup(ctx: AppContext): HTMLElement {
@@ -260,7 +313,7 @@ export function dataGroup(ctx: AppContext): HTMLElement {
 
   return group(tt('Data'), null,
     memoryWarning,
-    offlineRow(),
+    offlineRow(ctx),
     row(tt('Backup'), tt('Your words, known words, progress, bookmarks, looked-up words, review history and settings. Books are not included, so on another device import the same book files first.'),
       h('div.set-backup', null, h('div.set-btn-row', null, exportBtn, importBtn, file), status)),
     row(tt('Delete all data'), isChinese() ? tt('Removes books, words and settings from this browser.')

@@ -32,6 +32,7 @@ import { isStandalone, onIPhoneOrIPad } from '../fullscreen';
 import { accountBooks as accountBooksList, accountFileOf, accountBooksHere, forgetBookInAccount, syncBooks, type AccountBook } from '../../core/cloudBooks';
 import { isChinese, lang } from '../../lang/active';
 import { langName, num, tt, ttm, ttn } from '../../i18n';
+import { forgetBookTranslations } from '../../core/savedTranslations';
 
 /**
  * A book's length as a reader thinks of it: characters for Chinese and Japanese, words for the languages written with spaces
@@ -506,6 +507,7 @@ export const mount: MountFn = (root, _params, ctx) => {
         });
         openMenu(menuBtn, [
           { label: tt('Rename'), icon: 'pen', run: () => void rename(b) },
+          { label: tt('Save translations'), icon: 'translate', run: () => void import('./translateAhead').then((m) => m.openTranslateAhead(ctx, b, shown(b.title))).then(() => backToMenu(b.id)) },
           ...(fromMac ? [] : [{ label: tt('Delete'), icon: 'trash' as const, danger: true, run: () => void remove(b) }]),
           { heading: tt('Cover'), options: [pick('auto'), pick('classic'), pick('modern')] },
         ], card);
@@ -570,6 +572,7 @@ export const mount: MountFn = (root, _params, ctx) => {
     try {
       await store.books.remove(b.id);
       forgetBookInAccount(b);
+      void forgetBookTranslations(b.id);
       if (alive) ctx.toast(tt('Deleted “{title}”.', { title: shown(b.title) }));
     } catch (e) {
       ctx.toast(e instanceof Error ? e.message : tt('Could not delete the book.'));

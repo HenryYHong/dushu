@@ -14,6 +14,7 @@ describe('an update', () => {
       online: true, realAdd: true, precache: ['assets/index-AbCd1234.js'],
       files: {
         '/content-hashes.json': { type: 'application/json', body: JSON.stringify({ 'fonts/Jigmo.woff2': 'a1', 'data/meta.json': 'm2', 'data/names.tsv.gz': 'n2' }) },
+        '/assets/index-AbCd1234.js': { type: 'text/javascript', body: 'app' },
         '/fonts/Jigmo.woff2': { type: 'font/woff2', body: 'new jigmo' },
         '/data/meta.json': { type: 'application/json', body: 'new meta' },
       },

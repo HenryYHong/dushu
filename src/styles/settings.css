@@ -273,5 +273,14 @@
 .set-goal .set-seg { flex-wrap: wrap; max-width: 100%; }
 
 /* Use offline (settings/data.ts): the button, and how much is saved under it. */
-.set-offline { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); }
+.set-offline { display: flex; flex-direction: column; align-items: flex-end; text-align: right; gap: var(--space-2); }
 .set-offline-status:empty { display: none; }
+/* The row and, under it across the whole width, what of a trip's needs is here. */
+.set-offline-row > .set-row { border: 0; }
+.set-offline-row { padding-bottom: var(--space-4); }
+.set-ready { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: 13px; line-height: 1.5; color: var(--text-2); }
+.set-ready:empty { display: none; }
+.set-ready li { display: flex; gap: 8px; align-items: flex-start; }
+.set-ready .icon { flex: none; width: 15px; height: 15px; margin-top: 2px; color: var(--text-3); }
+.set-ready b { font-weight: 600; color: var(--text); }
+.set-ready-ok .icon { color: var(--ok); }

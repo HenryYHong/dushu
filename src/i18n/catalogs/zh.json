@@ -2081,7 +2081,6 @@
  "Getting the list of files…": "正在获取文件列表…",
  "Save for offline use": "保存以供离线使用",
  "Saved, but {n} files could not be fetched. Press again with a better connection to finish.": "已保存，但有 {n} 个文件没能下载。网络好一些时再按一次即可完成。",
- "Translating whole sentences (except word by word and Chrome’s own translator), finding new books and sync still need the internet.": "翻译整句（逐词释义和 Chrome 自带的翻译除外）、查找新书和同步仍需要联网。",
  "Saving {done} of {total} files ({mb} MB so far)…": "正在保存第 {done} / {total} 个文件（已下载 {mb} MB）…",
  "This browser can’t keep LinguPengu offline yet. On an iPad, add it to the Home Screen from Safari’s Share menu and open it from there; elsewhere, reload the page once.": "这个浏览器还不能离线保存 LinguPengu。在 iPad 上，请从 Safari 的分享菜单把它添加到主屏幕，然后从主屏幕打开；在其他设备上，请重新加载一次页面。",
  "Use offline": "离线使用",
@@ -2280,5 +2279,61 @@
  "male given name [name kind]": "男子名",
  "female given name [name kind]": "女子名",
  "patronymic [name kind]": "父称",
- "Signed in": "已登录"
+ "Signed in": "已登录",
+ "Chrome translates on this device.": "Chrome 在此设备上翻译。",
+ "Claude is paid for by use, on the key it runs on.": "Claude 按用量计费，费用记在它所用的密钥上。",
+ "Done, but {n} paragraphs could not be translated.": {
+  "other": "完成了，但有 {n} 段无法翻译。"
+ },
+ "Everything here is saved on this device.": "这里的内容都已保存在此设备上。",
+ "Finding new books and sync still need the internet.": "查找新书和同步仍需要联网。",
+ "How far ahead": "提前翻译多少",
+ "It has a free allowance each day: if that runs out, what is done is kept, and you can go on tomorrow.": "它每天有免费额度：如果用完了，已完成的部分会保留，你可以明天继续。",
+ "It stopped: {reason}": "已中断：{reason}",
+ "No sentence translator can be reached now. Connect to the internet and sign in, then try again.": "目前无法连接任何句子翻译器。请连接网络并登录，然后重试。",
+ "No {language} voice on this device. Get one in Settings > Accessibility > Read & Speak.": "此设备上没有{language}语音。请在“设置 > 辅助功能”的朗读设置中下载。",
+ "No {language} voice on this device. Get one in your computer’s settings for spoken content.": "此设备上没有{language}语音。请在电脑的朗读内容设置中下载。",
+ "None saved yet.": "还没有保存任何内容。",
+ "None yet. Add the ones you want to read.": "还没有书。添加你想读的书吧。",
+ "Practice anyway": "仍要练习",
+ "Practice is extra: it doesn’t change when your cards are due.": "这是额外练习，不会改变卡片的复习时间。",
+ "Safari may clear this if you don’t open it for a week. Add LinguPengu to the Home Screen and open it from there to keep it.": "如果一周没有打开，Safari 可能会清除这些数据。请将 LinguPengu 添加到主屏幕并从那里打开，以便保留。",
+ "Save translations": "保存翻译",
+ "Saved {done} of {total} paragraphs. You can close this and go on reading, but keep LinguPengu open.": "已保存 {done}/{total} 段。你可以关闭此窗口继续阅读，但请保持 LinguPengu 打开。",
+ "Saving translations of “{title}” stopped: {reason}": "保存“{title}”的翻译时中断：{reason}",
+ "Stopped. What was done is kept.": "已停止。完成的部分已保留。",
+ "Storage": "存储",
+ "The browser keeps all of this.": "浏览器会保留所有这些内容。",
+ "The browser may clear this if it runs low on space.": "如果空间不足，浏览器可能会清除这些数据。",
+ "The next {n} chapters": {
+  "other": "接下来的 {n} 章"
+ },
+ "The server that translates needs an update to translate into your language.": "翻译服务器需要更新，才能翻译成你的语言。",
+ "The translations of “{title}” are saved on this device.": "“{title}”的翻译已保存在此设备上。",
+ "The whole book": "整本书",
+ "The whole paragraph, translated earlier:": "之前翻译过的整段：",
+ "There is nothing to translate here.": "这里没有需要翻译的内容。",
+ "This chapter": "本章",
+ "To save more, open a book’s menu in the library and choose Save translations.": "要保存更多，请在书架中打开某本书的菜单，选择“保存翻译”。",
+ "To the end of the book": "到全书结尾",
+ "Translate again": "重新翻译",
+ "Translates “{title}” ahead of time and keeps it on this device, so you can read whole paragraphs and sentences in translation with no connection, on a plane for example.": "提前翻译“{title}”并保存在此设备上，这样没有网络时（比如在飞机上）也能阅读整段和整句的译文。",
+ "Translations": "翻译",
+ "What works with no connection": "没有网络时可以用什么",
+ "{n} are saved already.": {
+  "other": "其中 {n} 项已保存。"
+ },
+ "{n} books on this device.": {
+  "other": "此设备上有 {n} 本书。"
+ },
+ "{n} paragraphs and sentences": {
+  "other": "{n} 条段落和句子"
+ },
+ "{n} paragraphs to translate, with {provider}.": {
+  "other": "有 {n} 段待翻译，使用 {provider}。"
+ },
+ "{provider}, saved": "{provider}，已保存",
+ "{texts} saved, from {books}.": "已保存{texts}，来自 {books}。",
+ "“{title}” is being translated now: {done} of {total} paragraphs. This book can go next.": "正在翻译“{title}”：已完成 {done}/{total} 段。之后可以翻译这本书。",
+ "To have sentences translated there too, open a book’s menu in the library before you go and choose Save translations.": "想在那里也能看到句子的翻译，出发前请在书架中打开某本书的菜单，选择“保存翻译”。"
 }

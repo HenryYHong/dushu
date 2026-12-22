@@ -139,6 +139,17 @@ export function splitLongText(text: string, max = MAX_BLOCK_CHARS): string[] {
   return out;
 }
 
+/** Whether a paragraph has anything to translate (chapter.ts puts a Translate button on it). */
+const hasWords = (text: string): boolean => (isChinese() ? /[\p{Script=Han}]/u : /\p{L}/u).test(text);
+
+/**
+ * The paragraphs of a chapter the reader offers to translate, each as its Translate button sends it (`convert`: into the script
+ * shown). Translating ahead (ui/library/translateAhead.ts) saves these, so they are found again here.
+ */
+export function paragraphsOf(chapter: Chapter, convert: (text: string) => string): string[] {
+  return chapter.blocks.flatMap((b) => (b.t === 'p' || b.t === 'quote' ? splitLongText(b.text) : [])).map(convert).filter(hasWords);
+}
+
 interface SourcePiece { block: Block; src: number; start: number; cont: boolean; more: boolean }
 
 function schedule(fn: () => void): void {
@@ -318,7 +329,7 @@ export function createChapterView(o: ChapterViewOptions): ChapterView {
       return;
     }
     markSaved(b);
-    if ((isChinese() ? /[\p{Script=Han}]/u : /\p{L}/u).test(b.text) && b.block.t !== 'h') addTranslateButton(b);
+    if (hasWords(b.text) && b.block.t !== 'h') addTranslateButton(b);
   }
 
   function markSaved(b: BlockState): void {
@@ -352,7 +363,7 @@ export function createChapterView(o: ChapterViewOptions): ChapterView {
       o.onResize?.();
       return;
     }
-    const panel = createTranslationPanel({ ctx, text: b.text, context: b.text, lexicon });
+    const panel = createTranslationPanel({ ctx, text: b.text, context: b.text, lexicon, bookId: o.bookId });
     const wrap = h('div.rd-trans', { 'data-rd-ui': '' }, panel.el);
     b.el.after(wrap);
     b.trans = { el: wrap, panel };

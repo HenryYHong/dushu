@@ -2,8 +2,9 @@
 // the key a Cloudflare secret) or the Mac (scripts/claude-bridge.ts, the key in a file) builds the prompt and streams the answer
 // back, the same way (src/translate/claudeServer.ts). A device signed in uses the account, so Claude works anywhere; one that
 // is not uses the Mac. This module is the client of both and their availability check.
+import { timeLimit } from '../core/timeLimit';
 import { bridgeFetch, hasMacBridge } from '../core/macBridge';
-import { CLOUD_EVENT, cloudFetch, cloudSession } from '../core/cloud';
+import { CLOUD_EVENT, REACH_TIMEOUT_MS, cloudDown, cloudFetch, cloudSession } from '../core/cloud';
 import type { Settings, TranslateRequest, Translator } from '../types';
 import { CLAUDE_LIMITS, DEFAULT_CLAUDE_MODEL } from './claudePrompts';
 import { langId } from '../lang/active';
@@ -69,10 +70,12 @@ export async function fetchClaudeStatus(opts: { signal?: AbortSignal; force?: bo
   if (!bridge()) return DOWN;
   if (opts.force) blocked = null;
   if (!opts.force && cached && Date.now() - cached.at < STATUS_TTL) return cached.value;
+  // The account's server did not answer a moment ago (a plane's Wi-Fi with no internet): not asked again on every tap.
+  if (!opts.force && !opts.fetch && viaAccount() && cloudDown()) return DOWN;
   const call = opts.fetch ?? claudeFetch;
   let value: ClaudeStatus;
   try {
-    const signal = opts.signal ? AbortSignal.any([opts.signal, AbortSignal.timeout(2500)]) : AbortSignal.timeout(2500);
+    const signal = timeLimit(viaAccount() ? REACH_TIMEOUT_MS : 2500, opts.signal);
     const response = await call('/api/claude/status', { signal });
     if (response.status === 401) value = { ...DOWN, reachable: true, denied: true, problem: tt('This device is signed out of sync. Sign in again to use Claude.') };
     else if (response.status === 403) value = { ...DOWN, reachable: true, denied: true, problem: tt(MAC_DENIED) };
@@ -164,7 +167,7 @@ export function createClaudeTranslator(
     async availability() {
       if (settings.localOnly || !bridge()) return 'no';
       if (blocked && Date.now() < blocked.until) return 'no';
-      return (await fetchClaudeStatus({ fetch: call, hasBridge: bridge })).ready ? 'yes' : 'no';
+      return (await fetchClaudeStatus({ fetch: deps.fetch, hasBridge: bridge })).ready ? 'yes' : 'no';
     },
     async translate(req: TranslateRequest, opts) {
       if (settings.localOnly) throw new Error(tt('Local only is on, so this sentence stays on this device. Turn it off in Settings to use Claude.'));

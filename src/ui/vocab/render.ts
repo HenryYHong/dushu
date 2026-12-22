@@ -1,9 +1,12 @@
 // DOM pieces shared by the vocabulary and review screens.
 import { formatSyllable, toneOf } from '../../core/pinyin';
-import type { Dictionary, PinyinStyle, Settings, VocabItem } from '../../types';
+import type { AppContext, Dictionary, PinyinStyle, Settings, VocabItem } from '../../types';
 import { h } from '../dom';
 import { excerpt, splitContext } from './model';
-import { isChinese, lang } from '../../lang/active';
+import { isChinese, lang, langId } from '../../lang/active';
+import { savedTranslation, translationKey } from '../../core/savedTranslations';
+import { translateTarget } from '../../translate';
+import { DEFAULT_TARGET } from '../../translate/targets';
 
 /**
  * The class and language a saved word or its sentence is set with: Chinese text gets the Chinese face (.zh) and zh or
@@ -67,4 +70,21 @@ export function scriptView(mode: Settings['script'], dict: Pick<Dictionary, 'toS
       return item.trad && item.trad !== item.simp && s.includes(item.trad) && !s.includes(item.simp) ? item.trad : item.simp;
     },
   };
+}
+
+/**
+ * The sentence a word was met in, translated, when that translation was kept on this device (core/savedTranslations.ts). Nothing
+ * is asked for here: with none kept the line stays hidden.
+ */
+export function keptTranslation(ctx: AppContext, sentence: string, cls: string): HTMLElement {
+  const el = h(`p.${cls}`, { hidden: true });
+  const into = translateTarget(ctx.settings.get());
+  const dict = isChinese() ? ctx.dictSync() : null;
+  void savedTranslation(translationKey(langId(), into, sentence, dict ? (t) => dict.toSimplified(t) : undefined)).then((kept) => {
+    if (!kept) return;
+    el.textContent = kept.text;
+    if (into !== DEFAULT_TARGET) { el.lang = into; el.dir = 'auto'; }
+    el.hidden = false;
+  });
+  return el;
 }

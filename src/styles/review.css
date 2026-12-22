@@ -46,6 +46,7 @@ body[data-route='review'] #screen { overflow-x: clip; }
 .rev-word-mid { font-size: 64px; }
 .rev-word-long { font-size: 40px; }
 .rev-ctx { margin: var(--space-4) auto 0; max-width: 480px; color: var(--text-2); font-size: 18px; line-height: 1.8; text-align: left; overflow-wrap: anywhere; }
+.rev-ctx-tr { margin: var(--space-3) auto 0; max-width: 480px; color: var(--text-2); font-size: 15px; line-height: 1.6; text-align: left; overflow-wrap: anywhere; }
 .rev-ctx mark { background: var(--hl); color: var(--text); font-weight: 700; padding: 0 2px; border-radius: 3px; }
 .rev-back { margin-top: var(--space-5); padding-top: var(--space-4); border-top: 1px solid var(--hairline); transform-origin: 50% 0; }
 /* The answer keeps its room before it is shown, so the word does not jump up when it appears. */
@@ -90,6 +91,8 @@ body[data-route='review'] #screen { overflow-x: clip; }
 .rev-empty-title { margin: 0 0 var(--space-2); font: 400 22px/1.25 var(--font-display); }
 .rev-summary { border-radius: var(--radius-l); }
 .rev-empty p { color: var(--text-2); margin: 0 0 var(--space-4); }
+.rev-empty-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: 0 0 var(--space-3); }
+.rev-empty p.rev-practice-note { margin: 0; font-size: 13px; color: var(--text-3); }
 .rev-stats { display: grid; grid-template-columns: repeat(5, 1fr); gap: var(--space-2); margin: var(--space-5) 0; }
 .rev-stat { position: relative; padding: var(--space-3) 4px; border-radius: var(--radius-s); background: var(--wash); }
 .rev-stat-value { font: 400 28px/1.1 var(--font-display); font-variant-numeric: tabular-nums; }

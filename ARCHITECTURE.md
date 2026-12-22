@@ -721,6 +721,18 @@ settings.sandhi is on (the caller decides).
 - `local`: on the owner's Mac only, call an installed Ollama model over loopback for a sentence
   translation or explanation. Word cards may request a separate contextual suggestion, always
   marked as fallible AI and never substituted for dictionary entries.
+- **Out of reach.** On Wi-Fi with no internet `navigator.onLine` stays true and requests hang. `core/cloud.ts` `cloudReachable()` asks
+  the sync server's root for 4 s at most and remembers (yes for 2 minutes, no for 30 s, asked anew when the browser comes online
+  or on Try again); while it is down Claude and `account` are unavailable at once. Every request has a time limit
+  (`core/timeLimit.ts`, which also works without AbortSignal.any).
+- **Saved translations** (`core/savedTranslations.ts`). Each sentence and paragraph translated is kept on the device, in a database of
+  its own (`dushu-translations`: not synced, not backed up), under the book's language, the language translated into and a hash of
+  the text (spacing evened out, Chinese in simplified). The panel shows a kept one at once and offers Translate again; one from
+  Chrome or MyMemory only when nothing better is in reach. Offline, a sentence with none of its own shows its paragraph's, saying so.
+  Deleting a book, or all data, deletes them. **Save translations** (a book's menu, `ui/library/translateAhead.ts`) makes them
+  ahead for the chapters from the reading place: sentences go numbered, several paragraphs to a request, and each sentence and
+  paragraph is kept; an answer that ran them together is asked again paragraph by paragraph. One book at a time, in the
+  background; it stops, keeping what is done, when the day's allowance runs out, the server is gone, or three requests in a row fail.
 - `pickTranslator` with `auto`: Claude (skipped under Local only) → evaluated local Qwen3.5 9B → Qwen through the account (signed in, not
   Local only) → ready Chrome → smaller local model → Chrome download → gloss. Claude through the Mac comes first when it is ready and Local only is off. (MyMemory sends text to a third party, so auto never picks it; the user opts in.)
   The Translator API's availability values are available/downloadable/downloading/unavailable; chrome.ts maps them to
@@ -2092,7 +2104,9 @@ to the account tells it the time zone and the app's language (`about`), so remin
   plus the reading fonts stylesheet, into `dushu-first-visit`; install files each one in `dushu-lang-<id>-<v>` or `dushu-static` after
   an ETag check, then deletes that cache. Each dictionary folder in the build has a `sizes.json` (`writeDataSizes`) that the reader's
   download line reads. Three caches:
-  `dushu-app-<build>` (index.html network first, `assets/` cache first, the PDF worker and CMaps included; replaced on every build, but a hashed
+  `dushu-app-<build>` (index.html and `assets/` from the stored copy, so the app opens at once on a dead or slow connection; a new release is found by the
+  worker's own update check. An update installs whole or not at all: each code file is tried three times, and with one missing, or a page that is not this
+  build's, the install fails and the version already here stays, going on from the files it has the next time. The PDF worker and CMaps included; replaced on every build, but a hashed
   file the previous build stored is copied from its cache instead of downloaded), `dushu-static-<data version>` (`data/`, `samples/`,
   the two Newsreader files; survives app updates; the data version hashes the bytes of `data/`, `samples/` and `fonts/`, so a release that
   changes only a classic still reaches installed apps) and `dushu-fonts-v1` (the woff2 slices, cached on first use, never cleared by app or data updates). It does not call `skipWaiting` at install; it handles a
@@ -2166,8 +2180,8 @@ to the account tells it the time zone and the app's language (`about`), so remin
   (WebKit at iPad Pro 11 landscape/portrait, iPad Mini, iPhone 13: layout, taps, swipes, selection, rotation, flip, and the names card) run against the
   dev server. `qa-shell.mjs` checks the shell and PWA (and, with `QA_ONLY=offline QA_DIST=<scratch build> QA_PREVIEW_PORT=<port>`, the service worker with the server stopped), `qa-vocab.mjs` the vocab screens. None of them print book text.
 - `public/sw.js` is the service worker (registered in production builds only). The build fills in its build id,
-  data version and precache list (`serviceWorker()` plugin in vite.config.ts). index.html is network first,
-  `assets/` cache first, `data/` `fonts/` `samples/` cache first in a cache that survives app updates.
+  data version and precache list (`serviceWorker()` plugin in vite.config.ts). index.html and `assets/` are cache first,
+  `data/` `fonts/` `samples/` cache first in a cache that survives app updates.
 
 ### 7.1 Measuring Chinese reading on unseen text
 
@@ -2331,8 +2345,10 @@ exists.
   the new ones, so what was saved stays saved: the build writes each file's content fingerprint (`content-hashes.json`), and a
   file whose fingerprint matches the copy the last install kept is copied with no download (GitHub Pages' ETags change with
   every deploy, so they cannot say this); a changed one is fetched, and one that cannot be fetched keeps its old copy. One press
-  saves every language the reader is learning (the welcome's plan). Offline, translating a sentence
-  says so and shows word by word, and Find a book says it needs the internet. `qa-out/offline.mjs` and
+  saves every language the reader is learning (the welcome's plan). Offline, a sentence
+  shows its saved translation, or its paragraph's, and with none says so and shows word by word; Find a book says it needs the
+  internet. Under the row, `readiness()` lists what a trip needs and how to get what is missing: books, a voice of this device,
+  translations, storage the browser keeps. The screen stays on while saving (`core/keepAwake.ts`). `qa-out/offline.mjs` and
   `qa-out/offline-update.mjs` check it on the built app.
 - **Offline.** Each language's data and classics live in a cache of their own (`sw.js`, `dushu-lang-<id>-<version>`), named by their
   contents (`vite.config.ts` `__LANG_VERSIONS__`): handed over on the first visit (stored the first time the language opens

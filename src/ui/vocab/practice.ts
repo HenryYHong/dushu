@@ -1,6 +1,7 @@
 // A quick flashcard run over words looked up while reading (a day, or the last week). It does not touch the spaced-repetition
 // schedule of saved words: Again puts the word back at the end of this run, Got it moves on, and the star saves the word to
 // the flashcards for real review. Keys: Space or Enter shows the answer (then means Got it), 1 Again, 2 Got it, S save, P say it.
+import '../../styles/practice.css';
 import type { AppContext, LookupRow } from '../../types';
 import { clear, h } from '../dom';
 import { icon } from '../icons';
@@ -8,7 +9,7 @@ import { itemFromLookupRow } from '../popup/saveWord';
 import { speak } from '../../speech/tts';
 import { goalMessage, startReadingClock } from '../../core/readingClock';
 import { langId } from '../../lang/active';
-import { contextEl, pinyinEl, scriptView, textAttrs } from './render';
+import { contextEl, keptTranslation, pinyinEl, scriptView, textAttrs } from './render';
 import { popIcon } from './motion';
 import { tt, ttn } from '../../i18n';
 
@@ -72,6 +73,7 @@ export function openPractice(ctx: AppContext, words: LookupRow[], title: string)
         r.pinyin ? pinyinEl(r.pinyin, s.pinyinStyle, s.toneColors, 'prc-py') : null,
         r.gloss ? h('div.prc-gloss', null, r.gloss) : null,
         r.context?.sentence ? h('div', { class: `prc-ctx ${ta.cls}`, lang: ta.lang }, contextEl(view.text(r.context.sentence), [word, r.word, r.id], 'b', 120)) : null,
+        r.context?.sentence ? keptTranslation(ctx, r.context.sentence, 'prc-ctx-tr') : null,
         h('div.prc-tools', null,
           h('button.btn.btn-sm', { type: 'button', onclick: () => say(r) }, icon('speaker'), tt('Say it')),
           saveButton(r)),

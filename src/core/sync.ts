@@ -12,6 +12,7 @@
 // (its rows are in its own database). It sends nothing to a hub until the hub has named its language: a hub from before
 // languages drops those records and answers without naming it, and the library then keeps them unsent and says the hub needs
 // updating ('outdated').
+import { timeLimit } from './timeLimit';
 import type { Bookmark, BookMeta, Fix, LookupRow, Progress, Settings, SettingsStore, Store, SyncRow, VocabItem } from '../types';
 import type { LangId } from '../lang/types';
 import { langId } from '../lang/active';
@@ -419,8 +420,7 @@ export function createSyncer(store: Store, opts: SyncOptions = {}): Syncer {
   /** Cancels the request under way when the syncer stops. */
   const halt = new AbortController();
   const send = opts.send ?? ((body: string, keepalive: boolean) => {
-    const timeout = AbortSignal.timeout(20_000);
-    const signal = typeof AbortSignal.any === 'function' ? AbortSignal.any([timeout, halt.signal]) : timeout;
+    const signal = timeLimit(20_000, halt.signal);
     const init: RequestInit = { method: 'POST', headers: { 'Content-Type': 'application/json' }, body, keepalive, signal };
     if (cloudSession()) return cloudFetch('/sync', init);
     return hasMacBridge() ? bridgeFetch('/api/sync', init) : null;

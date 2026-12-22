@@ -7,7 +7,8 @@ import { chromeSupported, getTranslator, listTranslators, pickTranslator, type C
 import { chromePairName } from '../../translate/chrome';
 import { DEFAULT_TARGET, targetFor, targetLanguage } from '../../translate/targets';
 import { claudeReadySync, fetchClaudeStatus, hasClaudeRoute, type ClaudeStatus } from '../../translate/claude';
-import { cloudBase, cloudSession, isAccountOwner } from '../../core/cloud';
+import { cloudBase, cloudDown, cloudSession, isAccountOwner, resetReach } from '../../core/cloud';
+import { saveTranslations, savedTranslation, translationKey, type SavedTranslation } from '../../core/savedTranslations';
 import { hasMacBridge, isMacOrigin } from '../../core/macBridge';
 import type { TranslateOptions, TranslationNote } from '../../translate/prompt';
 import { h, clear } from '../dom';
@@ -36,7 +37,13 @@ export interface TranslationPanelOptions {
    * then only repeat that list, so the panel says plainly that there is no translation instead.
    */
   hasWordList?: boolean;
+  /** The book the text is in: its saved translations go when it is deleted. */
+  bookId?: string;
 }
+
+/** Translators whose saved answer is shown at once instead of asking again: the best ones. One saved from another (Chrome's small
+ * on-device model, MyMemory) is used when nothing better can be reached. */
+const WORTH_KEEPING: ReadonlySet<TranslatorId> = new Set(['claude', 'account', 'local']);
 
 export interface TranslationPanel {
   el: HTMLElement;
@@ -180,7 +187,7 @@ export function createTranslationPanel(o: TranslationPanelOptions): TranslationP
     const online = id === 'account' || id === 'mymemory' || id === 'claude';
     if (online && typeof navigator !== 'undefined' && navigator.onLine === false) return tt('You are offline');
     if (online && ctx.settings.get().localOnly) return tt('Local only is on');
-    if (id === 'account') return cloudSession() ? tt('Used up for today') : tt(NOTES.account.no);
+    if (id === 'account') return !cloudSession() ? tt(NOTES.account.no) : cloudDown() ? tt('The sync server did not answer') : tt('Used up for today');
     if (id === 'claude') {
       const account = !!cloudSession();
       if (!hasClaudeRoute()) return tt('Sign in, or connect this device to your Mac');
@@ -231,6 +238,12 @@ export function createTranslationPanel(o: TranslationPanelOptions): TranslationP
   let plainResult: { text: string; provider: Translator; into: string } | null = null;
   let retryAction: (() => void) | null = null;
   const changed = () => { if (!destroyed) o.onResize?.(); };
+  /** The answer on screen was kept from an earlier time: "Translate again" asks for a new one. */
+  let fromSaved = false;
+  const keyOf = (text: string) => {
+    const dict = isChinese() ? ctx.dictSync() : null;
+    return translationKey(langId(), to, text, dict ? (s) => dict.toSimplified(s) : undefined);
+  };
 
   const setLabel = (t: Translator | null, code: string = to) => {
     label.textContent = t ? t.label : '';
@@ -266,8 +279,46 @@ export function createTranslationPanel(o: TranslationPanelOptions): TranslationP
     changed();
   };
 
-  async function run(id: TranslatorId | null, mode: 'translate' | 'explain'): Promise<void> {
+  /**
+   * A translation kept on this device. `whole`: it is the paragraph's, for a sentence of it that has none of its own: with no
+   * connection the paragraph's still says what the sentence means.
+   */
+  function showSaved(row: SavedTranslation, whole: boolean): void {
+    const t = getTranslator(row.by, settingsHere(), ctx.dictSync());
+    current = t;
+    fromSaved = true;
+    lastMode = 'translate';
+    setLabel(t);
+    label.textContent = tt('{provider}, saved', { provider: t.label });
+    setBusy(false);
+    resultText = row.text;
+    if (!whole) plainResult = { text: row.text, provider: t, into: to };
+    clear(body);
+    if (whole) body.appendChild(h('p.pp-tr-note', { 'data-whole': '' }, tt('The whole paragraph, translated earlier:')));
+    body.appendChild(tagged(h('div.pp-tr-text', null, row.text)));
+    if (row.unverified) body.appendChild(h('p.pp-tr-note', { 'data-unverified': '' }, tt('Unverified: {detail}. Check the reference words below.', { detail: row.unverified })));
+    appendReferences(t);
+    renderActions(null);
+    changed();
+    // Explain asks Claude when Claude is ready, which only its status says: asked now, as nothing was asked to show this.
+    if (!settingsHere().localOnly && hasClaudeRoute() && !cloudDown()) {
+      const mine = seq;
+      void claudeNow().then(() => { if (mine === seq && !destroyed && !busy) { renderActions(retryAction); changed(); } });
+    }
+  }
+  /** What is kept of this text, or of the paragraph it is in. */
+  async function keptHere(): Promise<{ row: SavedTranslation; whole: boolean } | null> {
+    const own = await savedTranslation(keyOf(o.text));
+    if (own) return { row: own, whole: false };
+    const around = o.context && keyOf(o.context) !== keyOf(o.text) ? await savedTranslation(keyOf(o.context)) : null;
+    return around ? { row: around, whole: true } : null;
+  }
+
+  /** `again`: asked for by the reader, so a kept answer is not used and what is known of the connection is asked anew. */
+  async function run(id: TranslatorId | null, mode: 'translate' | 'explain', again = false): Promise<void> {
     if (destroyed) return;
+    if (again) resetReach();
+    fromSaved = false;
     abort?.abort();
     const mine = ++seq;
     const ctl = (abort = new AbortController());
@@ -283,14 +334,23 @@ export function createTranslationPanel(o: TranslationPanelOptions): TranslationP
 
     const settings = settingsHere();
     const dict = ctx.dictSync();
+    // Kept from an earlier time (or translated ahead for a trip): shown at once, with nothing asked. Only when the panel picks
+    // the translator itself, and the one that wrote it is the one chosen in Settings, or among the best under Automatic.
+    const kept = id === null && mode === 'translate' && !again && settings.translator !== 'gloss' ? await keptHere() : null;
+    if (mine !== seq) return;
+    if (kept && !kept.whole && (settings.translator === 'auto' ? WORTH_KEEPING.has(kept.row.by) : settings.translator === kept.row.by)) {
+      showSaved(kept.row, false);
+      return;
+    }
     let t: Translator;
     try {
       t = id ? getTranslator(id, settings, dict) : await pickTranslator(settings, dict);
     } catch (e) {
-      if (mine === seq) showError((e as Error).message, () => void run(id, mode));
+      if (mine === seq) showError((e as Error).message, () => void run(id, mode, true));
       return;
     }
     if (mine !== seq) return;
+    if (kept && t.id === 'gloss') { showSaved(kept.row, kept.whole); return; }
     current = t;
     setLabel(t);
 
@@ -299,6 +359,7 @@ export function createTranslationPanel(o: TranslationPanelOptions): TranslationP
     let availability: 'yes' | 'download' | 'no';
     try { availability = await t.availability(); } catch { availability = 'no'; }
     if (mine !== seq) return;
+    if (kept && availability !== 'yes') { showSaved(kept.row, kept.whole); return; }
     if (availability === 'no') {
       const claude = t.id === 'claude' ? await claudeNow() : null;
       if (mine !== seq) return;
@@ -335,6 +396,12 @@ export function createTranslationPanel(o: TranslationPanelOptions): TranslationP
       paint(final);
       setBusy(false);
       if (mode === 'translate') plainResult = { text: final, provider: t, into: answered };
+      // Kept for the next time this is asked, with a connection or without. (A gloss needs no keeping, and an answer cut off at
+      // the model's limit, "… …", or in another language is not the translation.)
+      if (mode === 'translate' && t.id !== 'gloss' && answered === to && final.trim() && !/ …$/.test(final)) {
+        void saveTranslations([{ key: keyOf(o.text), text: final, by: t.id, at: Date.now(), ...(o.bookId ? { book: o.bookId } : {}),
+          ...(note ? { unverified: (note as TranslationNote).detail } : {}) }]).catch(() => { /* out of room: shown all the same */ });
+      }
       if (into && answered !== to) {
         const got = targetLanguage(answered);
         body.appendChild(h('p.pp-tr-note', { 'data-other-language': '' },
@@ -347,7 +414,8 @@ export function createTranslationPanel(o: TranslationPanelOptions): TranslationP
       renderActions(null);
     } catch (e) {
       if (mine !== seq || (e as { name?: string }).name === 'AbortError') return;
-      showError((e as Error).message || tt('Translation failed.'), () => void run(id, mode));
+      if (kept) { showSaved(kept.row, kept.whole); return; }
+      showError((e as Error).message || tt('Translation failed.'), () => void run(id, mode, true));
     }
   }
 
@@ -363,8 +431,9 @@ export function createTranslationPanel(o: TranslationPanelOptions): TranslationP
     // Straight to the translators, which wait folded under Translation's "More settings".
     const settings = h('a.pp-tr-link', { href: '#/settings?open=translation' }, tt('Settings'));
     const noTranslator = typeof (globalThis as { Translator?: unknown }).Translator === 'undefined';
-    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-      // Offline (an iPad on a plane): only the device can translate, and this one cannot. Nothing to sign in to.
+    if ((typeof navigator !== 'undefined' && navigator.onLine === false) || (automatic && !!cloudSession() && !ctx.settings.get().localOnly && cloudDown())) {
+      // Offline (an iPad on a plane, its Wi-Fi with no internet): only the device can translate, and this one cannot, and no
+      // translation of this was saved. Nothing to sign in to.
       body.appendChild(h('p', null, tt('You are offline, so whole sentences cannot be translated here. Word by word is below.')));
     } else if (automatic && cloudBase() && !cloudSession() && !ctx.settings.get().localOnly) {
       // Accounts are by invite: sign-in is offered to someone who has one, never pitched to every visitor as open.
@@ -437,9 +506,16 @@ export function createTranslationPanel(o: TranslationPanelOptions): TranslationP
       }, icon('stop'), tt('Stop')));
     }
     if (retry) actions.appendChild(h('button.btn.btn-sm', { onclick: retry }, icon('refresh'), tt('Try again')));
+    // A kept answer can be asked for anew, unless nothing can be reached to ask.
+    else if (fromSaved && !busy && !(typeof navigator !== 'undefined' && navigator.onLine === false)) {
+      actions.appendChild(h('button.btn.btn-sm', { onclick: () => void run(null, 'translate', true) }, icon('refresh'), tt('Translate again')));
+    }
     // Explained by whichever model translated it (the Mac's, or Qwen through the account), else Claude, else the Mac's model.
-    const explainer = current?.id === 'local' || current?.id === 'account' ? current.id : hasClaude ? 'claude' : 'local';
-    if (!busy && (hasClaude || localReady || current?.id === 'local' || current?.id === 'account') && lastMode === 'translate') {
+    // A kept translation says nothing about whether its translator can be reached now.
+    const itself = current?.id === 'local' ? localReady || !fromSaved
+      : current?.id === 'account' && (!fromSaved || !!cloudSession()) && !cloudDown();
+    const explainer = itself ? current!.id : hasClaude ? 'claude' : 'local';
+    if (!busy && (itself || hasClaude || localReady) && lastMode === 'translate') {
       actions.appendChild(h('button.btn.btn-sm', { onclick: () => void run(explainer, 'explain'), title: tt('Translation plus notes on words and grammar') },
         icon('sparkle'), tt('Explain')));
     }

@@ -210,17 +210,17 @@ describe('a book card from the keyboard', () => {
     btn.click();
     expect(btn.getAttribute('aria-expanded')).toBe('true');
     const items = [...document.querySelectorAll<HTMLElement>('.lib-menu .lib-menu-item')];
-    expect(items.map((i) => i.textContent).slice(0, 2)).toEqual(['Rename', 'Delete']);
-    expect(items.slice(2).map((i) => i.getAttribute('role'))).toEqual(['menuitemradio', 'menuitemradio', 'menuitemradio']);
+    expect(items.map((i) => i.textContent).slice(0, 3)).toEqual(['Rename', 'Save translations', 'Delete']);
+    expect(items.slice(3).map((i) => i.getAttribute('role'))).toEqual(['menuitemradio', 'menuitemradio', 'menuitemradio']);
     expect(document.activeElement).toBe(items[0]);
     expect(key('ArrowDown').defaultPrevented).toBe(true);
     expect(document.activeElement).toBe(items[1]);
     key('End');
-    expect(document.activeElement).toBe(items[4]);
+    expect(document.activeElement).toBe(items[5]);
     key('ArrowDown');
     expect(document.activeElement).toBe(items[0]);
     key('ArrowUp');
-    expect(document.activeElement).toBe(items[4]);
+    expect(document.activeElement).toBe(items[5]);
     key('Home');
     expect(document.activeElement).toBe(items[0]);
     // The menu is still open: moving never scrolled the page shut.

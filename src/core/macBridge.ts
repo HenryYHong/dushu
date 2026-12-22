@@ -2,6 +2,7 @@
 // On the private site (localhost or the Tailscale address) the bridge is the page's own origin. On the public copy of the
 // app the owner connects once per device: the Mac's private address is kept in this browser only, never in the build,
 // the settings or a backup. The server still decides who may use it (the owner's exact Tailscale identity).
+import { timeLimit } from './timeLimit';
 import { tt } from '../i18n';
 
 /** The Mac this device reaches, for every library on it (a Chinese "Delete all data" keeps it for the others). */
@@ -112,7 +113,7 @@ export function bridgeFetch(path: string, init: RequestInit = {}): Promise<Respo
 /** Checks that the address is a Dushu bridge that answers this device. Resolves the Mac's own private address. */
 export async function probeMac(origin: string, signal?: AbortSignal): Promise<{ url: string | null }> {
   const response = await fetch(`${origin}/api/private-status`, {
-    credentials: 'omit', signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(6000)]) : AbortSignal.timeout(6000),
+    credentials: 'omit', signal: timeLimit(6000, signal),
   });
   if (response.status === 403) throw new Error(tt('Your Mac answered but did not accept this device. Sign in to Tailscale with the same account as the Mac.'));
   if (!response.ok) throw new Error(tt('That address did not answer like LinguPengu on your Mac.'));

@@ -99,7 +99,7 @@ export function mountPhraseView(
     h('div.pp-head-actions', null, speakBtn, copyBtn, closeBtn),
   );
 
-  const translation = createTranslationPanel({ ctx, text: o.text.replace(/\n+/g, '\n'), context: o.context, lexicon: o.lexicon, onResize: () => host.reposition(), hasWordList: rows.length > 0 });
+  const translation = createTranslationPanel({ ctx, text: o.text.replace(/\n+/g, '\n'), context: o.context, lexicon: o.lexicon, bookId: o.bookId, onResize: () => host.reposition(), hasWordList: rows.length > 0 });
 
   // Word by word
   const list = h('div.pp-wbw-list');

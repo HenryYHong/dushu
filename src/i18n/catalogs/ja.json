@@ -2085,7 +2085,6 @@
  "Getting the list of files…": "ファイルの一覧を取得しています…",
  "Save for offline use": "オフライン用に保存",
  "Saved, but {n} files could not be fetched. Press again with a better connection to finish.": "保存しましたが、{n}個のファイルを取得できませんでした。もっと良い接続でもう一度押すと完了します。",
- "Translating whole sentences (except word by word and Chrome’s own translator), finding new books and sync still need the internet.": "文全体の翻訳（逐語訳と Chrome 内蔵の翻訳を除く）、新しい本を探すこと、同期にはインターネットが必要です。",
  "Saving {done} of {total} files ({mb} MB so far)…": "{total}個中{done}個のファイルを保存中（ここまで {mb} MB）…",
  "This browser can’t keep LinguPengu offline yet. On an iPad, add it to the Home Screen from Safari’s Share menu and open it from there; elsewhere, reload the page once.": "このブラウザでは、まだ LinguPengu をオフラインで使えるようにできません。iPad では Safari の共有メニューからホーム画面に追加し、そこから開いてください。それ以外ではページを一度再読み込みしてください。",
  "Use offline": "オフラインで使う",
@@ -2284,5 +2283,61 @@
  "male given name [name kind]": "男性の名",
  "female given name [name kind]": "女性の名",
  "patronymic [name kind]": "父称",
- "Signed in": "ログイン中"
+ "Signed in": "ログイン中",
+ "Chrome translates on this device.": "このデバイス上でChromeが翻訳します。",
+ "Claude is paid for by use, on the key it runs on.": "Claudeは、使用しているキーに対して使った分だけ料金がかかります。",
+ "Done, but {n} paragraphs could not be translated.": {
+  "other": "完了しましたが、{n}件の段落は翻訳できませんでした。"
+ },
+ "Everything here is saved on this device.": "ここの内容はすべてこのデバイスに保存されています。",
+ "Finding new books and sync still need the internet.": "新しい本を探すことと同期には、引き続きインターネットが必要です。",
+ "How far ahead": "どこまで先に翻訳するか",
+ "It has a free allowance each day: if that runs out, what is done is kept, and you can go on tomorrow.": "毎日の無料枠があります。使い切っても翻訳済みの分は残り、明日続きから再開できます。",
+ "It stopped: {reason}": "中断しました：{reason}",
+ "No sentence translator can be reached now. Connect to the internet and sign in, then try again.": "現在、文の翻訳サービスに接続できません。インターネットに接続してサインインしてから、もう一度お試しください。",
+ "No {language} voice on this device. Get one in Settings > Accessibility > Read & Speak.": "このデバイスには{language}の音声がありません。「設定」>「アクセシビリティ」>「読み上げコンテンツ」で入手してください。",
+ "No {language} voice on this device. Get one in your computer’s settings for spoken content.": "このデバイスには{language}の音声がありません。パソコンの読み上げ設定で入手してください。",
+ "None saved yet.": "まだ何も保存されていません。",
+ "None yet. Add the ones you want to read.": "まだありません。読みたい本を追加してください。",
+ "Practice anyway": "それでも練習する",
+ "Practice is extra: it doesn’t change when your cards are due.": "これは追加の練習です。カードの復習時期は変わりません。",
+ "Safari may clear this if you don’t open it for a week. Add LinguPengu to the Home Screen and open it from there to keep it.": "1週間開かないと、Safariがこのデータを消去することがあります。残しておくには、LinguPenguをホーム画面に追加して、そこから開いてください。",
+ "Save translations": "翻訳を保存",
+ "Saved {done} of {total} paragraphs. You can close this and go on reading, but keep LinguPengu open.": "{total}段落中{done}段落を保存しました。これを閉じて読み続けてもかまいませんが、LinguPenguは開いたままにしてください。",
+ "Saving translations of “{title}” stopped: {reason}": "「{title}」の翻訳の保存が中断しました：{reason}",
+ "Stopped. What was done is kept.": "停止しました。翻訳済みの分は保存されています。",
+ "Storage": "ストレージ",
+ "The browser keeps all of this.": "ブラウザはこれらをすべて保持します。",
+ "The browser may clear this if it runs low on space.": "空き容量が少なくなると、ブラウザがこのデータを消去することがあります。",
+ "The next {n} chapters": {
+  "other": "次の{n}章"
+ },
+ "The server that translates needs an update to translate into your language.": "あなたの言語に翻訳するには、翻訳サーバーの更新が必要です。",
+ "The translations of “{title}” are saved on this device.": "「{title}」の翻訳はこのデバイスに保存されています。",
+ "The whole book": "本全体",
+ "The whole paragraph, translated earlier:": "以前に翻訳した段落全体：",
+ "There is nothing to translate here.": "ここには翻訳するものがありません。",
+ "This chapter": "この章",
+ "To save more, open a book’s menu in the library and choose Save translations.": "さらに保存するには、ライブラリで本のメニューを開き、「翻訳を保存」を選んでください。",
+ "To the end of the book": "本の最後まで",
+ "Translate again": "もう一度翻訳",
+ "Translates “{title}” ahead of time and keeps it on this device, so you can read whole paragraphs and sentences in translation with no connection, on a plane for example.": "「{title}」を前もって翻訳してこのデバイスに保存します。飛行機の中など、接続がなくても段落や文全体の翻訳を読めます。",
+ "Translations": "翻訳",
+ "What works with no connection": "接続がなくても使えるもの",
+ "{n} are saved already.": {
+  "other": "{n}件は保存済みです。"
+ },
+ "{n} books on this device.": {
+  "other": "このデバイスに{n}冊あります。"
+ },
+ "{n} paragraphs and sentences": {
+  "other": "{n}件の段落と文"
+ },
+ "{n} paragraphs to translate, with {provider}.": {
+  "other": "{n}件の段落を{provider}で翻訳します。"
+ },
+ "{provider}, saved": "{provider}（保存済み）",
+ "{texts} saved, from {books}.": "{books}から{texts}を保存しています。",
+ "“{title}” is being translated now: {done} of {total} paragraphs. This book can go next.": "現在「{title}」を翻訳中です：{total}段落中{done}段落。この本はその次に翻訳できます。",
+ "To have sentences translated there too, open a book’s menu in the library before you go and choose Save translations.": "文の翻訳も使いたいときは、出かける前にライブラリで本のメニューを開き、「翻訳を保存」を選んでください。"
 }

@@ -2310,7 +2310,6 @@
  "Getting the list of files…": "Récupération de la liste des fichiers…",
  "Save for offline use": "Enregistrer pour le hors-ligne",
  "Saved, but {n} files could not be fetched. Press again with a better connection to finish.": "Enregistré, mais {n} fichiers n’ont pas pu être récupérés. Appuyez à nouveau avec une meilleure connexion pour terminer.",
- "Translating whole sentences (except word by word and Chrome’s own translator), finding new books and sync still need the internet.": "Traduire des phrases entières (sauf mot à mot et le traducteur intégré de Chrome), trouver de nouveaux livres et synchroniser demandent toujours internet.",
  "Saving {done} of {total} files ({mb} MB so far)…": "Enregistrement de {done} sur {total} fichiers ({mb} Mo pour l’instant)…",
  "This browser can’t keep LinguPengu offline yet. On an iPad, add it to the Home Screen from Safari’s Share menu and open it from there; elsewhere, reload the page once.": "Ce navigateur ne peut pas encore garder LinguPengu hors ligne. Sur iPad, ajoutez-le à l’écran d’accueil depuis le menu Partager de Safari et ouvrez-le depuis là ; ailleurs, rechargez la page une fois.",
  "Use offline": "Utiliser hors ligne",
@@ -2509,5 +2508,73 @@
  "male given name [name kind]": "prénom masculin",
  "female given name [name kind]": "prénom féminin",
  "patronymic [name kind]": "patronyme",
- "Signed in": "Connecté"
+ "Signed in": "Connecté",
+ "Chrome translates on this device.": "Chrome traduit sur cet appareil.",
+ "Claude is paid for by use, on the key it runs on.": "Claude est payé à l’usage, sur la clé avec laquelle il fonctionne.",
+ "Done, but {n} paragraphs could not be translated.": {
+  "many": "Terminé, mais {n} paragraphes n’ont pas pu être traduits.",
+  "one": "Terminé, mais {n} paragraphe n’a pas pu être traduit.",
+  "other": "Terminé, mais {n} paragraphes n’ont pas pu être traduits."
+ },
+ "Everything here is saved on this device.": "Tout est déjà enregistré sur cet appareil.",
+ "Finding new books and sync still need the internet.": "Trouver de nouveaux livres et synchroniser demandent toujours internet.",
+ "How far ahead": "Jusqu’où aller",
+ "It has a free allowance each day: if that runs out, what is done is kept, and you can go on tomorrow.": "Il y a un quota gratuit chaque jour : s’il est épuisé, ce qui est fait est conservé, et vous pourrez continuer demain.",
+ "It stopped: {reason}": "Arrêt : {reason}",
+ "No sentence translator can be reached now. Connect to the internet and sign in, then try again.": "Aucun traducteur de phrases n’est joignable pour le moment. Connectez-vous à internet et à votre compte, puis réessayez.",
+ "No {language} voice on this device. Get one in Settings > Accessibility > Read & Speak.": "Aucune voix en {language} sur cet appareil. Ajoutez-en une dans Réglages > Accessibilité > Contenu énoncé.",
+ "No {language} voice on this device. Get one in your computer’s settings for spoken content.": "Aucune voix en {language} sur cet appareil. Ajoutez-en une dans les réglages de contenu énoncé de votre ordinateur.",
+ "None saved yet.": "Rien d’enregistré pour l’instant.",
+ "None yet. Add the ones you want to read.": "Aucun pour l’instant. Ajoutez ceux que vous voulez lire.",
+ "Practice anyway": "S’entraîner quand même",
+ "Practice is extra: it doesn’t change when your cards are due.": "C’est un entraînement en plus : il ne change pas les dates de révision de vos cartes.",
+ "Safari may clear this if you don’t open it for a week. Add LinguPengu to the Home Screen and open it from there to keep it.": "Safari risque d’effacer tout cela si vous ne l’ouvrez pas pendant une semaine. Ajoutez LinguPengu à l’écran d’accueil et ouvrez-le depuis là pour le conserver.",
+ "Save translations": "Enregistrer les traductions",
+ "Saved {done} of {total} paragraphs. You can close this and go on reading, but keep LinguPengu open.": "{done} paragraphes sur {total} enregistrés. Vous pouvez fermer ceci et continuer à lire, mais gardez LinguPengu ouvert.",
+ "Saving translations of “{title}” stopped: {reason}": "L’enregistrement des traductions de « {title} » s’est arrêté : {reason}",
+ "Stopped. What was done is kept.": "Arrêté. Ce qui est fait est conservé.",
+ "Storage": "Stockage",
+ "The browser keeps all of this.": "Le navigateur conserve tout cela.",
+ "The browser may clear this if it runs low on space.": "Le navigateur risque d’effacer tout cela s’il manque d’espace.",
+ "The next {n} chapters": {
+  "many": "Les {n} prochains chapitres",
+  "one": "Le prochain chapitre ({n})",
+  "other": "Les {n} prochains chapitres"
+ },
+ "The server that translates needs an update to translate into your language.": "Le serveur de traduction a besoin d’une mise à jour pour traduire dans votre langue.",
+ "The translations of “{title}” are saved on this device.": "Les traductions de « {title} » sont enregistrées sur cet appareil.",
+ "The whole book": "Tout le livre",
+ "The whole paragraph, translated earlier:": "Le paragraphe entier, traduit précédemment :",
+ "There is nothing to translate here.": "Il n’y a rien à traduire ici.",
+ "This chapter": "Ce chapitre",
+ "To save more, open a book’s menu in the library and choose Save translations.": "Pour en enregistrer d’autres, ouvrez le menu d’un livre dans la bibliothèque et choisissez Enregistrer les traductions.",
+ "To the end of the book": "Jusqu’à la fin du livre",
+ "Translate again": "Traduire à nouveau",
+ "Translates “{title}” ahead of time and keeps it on this device, so you can read whole paragraphs and sentences in translation with no connection, on a plane for example.": "Traduit « {title} » à l’avance et le garde sur cet appareil, pour lire la traduction de paragraphes et de phrases entières sans connexion, en avion par exemple.",
+ "Translations": "Traductions",
+ "What works with no connection": "Ce qui fonctionne sans connexion",
+ "{n} are saved already.": {
+  "many": "{n} sont déjà enregistrés.",
+  "one": "{n} est déjà enregistré.",
+  "other": "{n} sont déjà enregistrés."
+ },
+ "{n} books on this device.": {
+  "many": "{n} livres sur cet appareil.",
+  "one": "{n} livre sur cet appareil.",
+  "other": "{n} livres sur cet appareil."
+ },
+ "{n} paragraphs and sentences": {
+  "many": "{n} paragraphes et phrases",
+  "one": "{n} paragraphe ou phrase",
+  "other": "{n} paragraphes et phrases"
+ },
+ "{n} paragraphs to translate, with {provider}.": {
+  "many": "{n} paragraphes à traduire, avec {provider}.",
+  "one": "{n} paragraphe à traduire, avec {provider}.",
+  "other": "{n} paragraphes à traduire, avec {provider}."
+ },
+ "{provider}, saved": "{provider}, enregistrée",
+ "{texts} saved, from {books}.": "Enregistré : {texts}, tirés de {books}.",
+ "“{title}” is being translated now: {done} of {total} paragraphs. This book can go next.": "« {title} » est en cours de traduction : {done} paragraphes sur {total}. Ce livre pourra passer ensuite.",
+ "To have sentences translated there too, open a book’s menu in the library before you go and choose Save translations.": "Pour avoir aussi les phrases traduites sur place, ouvrez avant de partir le menu d’un livre dans la bibliothèque et choisissez Enregistrer les traductions."
 }

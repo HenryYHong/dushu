@@ -36,7 +36,7 @@ describe('service worker', () => {
     const sw = loadWorker({ online: true, files });
     await sw.request('', { navigate: true });
     // The page is asked of the server, never reused from the browser's cache (GitHub Pages lets it be for 10 minutes).
-    expect(sw.inits.at(-1)).toMatchObject({ cache: 'no-cache' });
+    expect(sw.inits[0]).toMatchObject({ cache: 'no-cache' });
     await new Promise((r) => setTimeout(r, 10));
     const shell = () => sw.stores.get('dushu-app-t')?.get('https://app.test/');
     expect(shell()?.headers.get('content-type')).toContain('text/html');
@@ -116,15 +116,15 @@ describe('service worker', () => {
     sw.stores.set('dushu-app-old', new Map([[`https://app.test/${worker}`, new Response('worker bytes')]]));
     await sw.install();
     expect(await sw.stores.get('dushu-app-t')!.get(`https://app.test/${worker}`)!.text()).toBe('worker bytes');
-    // Only what changed is downloaded: the shell and the new chunk. The Chinese dictionary is not: nothing says this device
+    // Only what changed is downloaded: the page (stored on its own, sw.js storePage) and the new chunk. The Chinese dictionary is not: nothing says this device
     // reads Chinese (no hand-off, no earlier copy), and it is stored the first time it is fetched.
     const appFiles = (w: typeof sw) => w.added.filter((u) => !/\/(data|fonts)\//.test(u));
-    expect(appFiles(sw)).toEqual(['https://app.test/', 'https://app.test/assets/index-N3wHash1.js']);
+    expect(appFiles(sw)).toEqual(['https://app.test/assets/index-N3wHash1.js']);
     expect(sw.added).not.toContain('https://app.test/data/cedict.tsv.gz');
     // A first install has nothing to copy, so it downloads everything.
     const first = loadWorker({ online: true, precache: [worker] });
     await first.install();
-    expect(appFiles(first)).toEqual(['https://app.test/', `https://app.test/${worker}`]);
+    expect(appFiles(first)).toEqual([`https://app.test/${worker}`]);
   });
 
   it('never touches private API paths or other origins', async () => {

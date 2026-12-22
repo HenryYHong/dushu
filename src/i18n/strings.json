@@ -869,6 +869,7 @@
  },
  "Books": {
   "where": [
+   "src/ui/settings/data.ts",
    "src/ui/settings/ipad.ts"
   ]
  },
@@ -1044,6 +1045,7 @@
  },
  "Checking…": {
   "where": [
+   "src/ui/library/translateAhead.ts",
    "src/ui/popup/translation.ts",
    "src/ui/settings/translation.ts"
   ]
@@ -1120,6 +1122,11 @@
    "src/ui/settings/translation.ts"
   ]
  },
+ "Chrome translates on this device.": {
+  "where": [
+   "src/ui/settings/data.ts"
+  ]
+ },
  "Chrome's on-device translator is not available here.": {
   "where": [
    "src/translate/chrome.ts"
@@ -1160,6 +1167,11 @@
  "Claude is made by Anthropic. Only the sentence and a little of the text around it is sent, through your account or your Mac. The key never reaches your browser.": {
   "where": [
    "src/ui/about/about.ts"
+  ]
+ },
+ "Claude is paid for by use, on the key it runs on.": {
+  "where": [
+   "src/ui/library/translateAhead.ts"
   ]
  },
  "Claude key": {
@@ -1911,6 +1923,12 @@
    "src/ui/welcome.ts"
   ]
  },
+ "Done, but {n} paragraphs could not be translated.": {
+  "one": "Done, but {n} paragraph could not be translated.",
+  "where": [
+   "src/ui/library/translateAhead.ts"
+  ]
+ },
  "Done. You will not get these emails anymore. You can turn them back on in LinguPengu’s Settings.": {
   "where": [
    "src/i18n/mailStrings.ts"
@@ -2141,6 +2159,11 @@
    "src/ui/settings/data.ts"
   ]
  },
+ "Everything here is saved on this device.": {
+  "where": [
+   "src/ui/library/translateAhead.ts"
+  ]
+ },
  "Everywhere in this book": {
   "where": [
    "src/ui/popup/fixView.ts"
@@ -2259,6 +2282,11 @@
  "Finding books": {
   "where": [
    "src/ui/about/about.ts"
+  ]
+ },
+ "Finding new books and sync still need the internet.": {
+  "where": [
+   "src/ui/settings/data.ts"
   ]
  },
  "Finish": {
@@ -2616,6 +2644,11 @@
    "src/ui/settings/settings.ts"
   ]
  },
+ "How far ahead": {
+  "where": [
+   "src/ui/library/translateAhead.ts"
+  ]
+ },
  "How likely a character is to open, fill or end a name (from the name list), and which strings a book repeats are names, learned from Wikipedia text and public-domain books (read, not copied): 七斤, 四婶 and 周仓 read as one word.": {
   "where": [
    "src/ui/about/about.ts"
@@ -2772,9 +2805,19 @@
    "src/ui/settings/translation.ts"
   ]
  },
+ "It has a free allowance each day: if that runs out, what is done is kept, and you can go on tomorrow.": {
+  "where": [
+   "src/ui/library/translateAhead.ts"
+  ]
+ },
  "It runs in your browser. Your books and words stay on this device, and in your account if you sign in, where only you can see them. The only other things that leave the device are a sentence you ask to translate and a passage you ask to hear.": {
   "where": [
    "src/ui/about/about.ts"
+  ]
+ },
+ "It stopped: {reason}": {
+  "where": [
+   "src/ui/library/translateAhead.ts"
   ]
  },
  "It's a name": {
@@ -3749,6 +3792,11 @@
    "src/ui/vocab/vocab.ts"
   ]
  },
+ "No sentence translator can be reached now. Connect to the internet and sign in, then try again.": {
+  "where": [
+   "src/ui/library/translateAhead.ts"
+  ]
+ },
  "No sentence translator is available right now. Safari and iPadOS have no on-device translator. See {settings}.": {
   "where": [
    "src/ui/popup/translation.ts"
@@ -3814,6 +3862,16 @@
    "src/speech/tts.ts"
   ]
  },
+ "No {language} voice on this device. Get one in Settings > Accessibility > Read & Speak.": {
+  "where": [
+   "src/ui/settings/data.ts"
+  ]
+ },
+ "No {language} voice on this device. Get one in your computer’s settings for spoken content.": {
+  "where": [
+   "src/ui/settings/data.ts"
+  ]
+ },
  "No {language} voices found. Add one in your device’s Accessibility > Read & Speak settings, then reopen Settings.": {
   "where": [
    "src/ui/settings/speech.ts"
@@ -3839,6 +3897,16 @@
   "one": "None of the {n} file could be added.",
   "where": [
    "src/ui/library/importer.ts"
+  ]
+ },
+ "None saved yet.": {
+  "where": [
+   "src/ui/settings/data.ts"
+  ]
+ },
+ "None yet. Add the ones you want to read.": {
+  "where": [
+   "src/ui/settings/data.ts"
   ]
  },
  "Not a name": {
@@ -3882,7 +3950,8 @@
  },
  "Not enough storage space on this device to save that. Free up space or delete a book, then try again.": {
   "where": [
-   "src/store/db.ts"
+   "src/store/db.ts",
+   "src/ui/library/translateAhead.ts"
   ]
  },
  "Not in the CC-CEDICT word list. Reading and meaning from {source}.": {
@@ -4528,6 +4597,16 @@
    "src/ui/vocab/lookups.ts"
   ]
  },
+ "Practice anyway": {
+  "where": [
+   "src/ui/review/review.ts"
+  ]
+ },
+ "Practice is extra: it doesn’t change when your cards are due.": {
+  "where": [
+   "src/ui/review/review.ts"
+  ]
+ },
  "Practice the last 7 days": {
   "where": [
    "src/ui/vocab/lookups.ts"
@@ -4620,7 +4699,8 @@
  },
  "Progress": {
   "where": [
-   "src/ui/library/library.ts"
+   "src/ui/library/library.ts",
+   "src/ui/library/translateAhead.ts"
   ]
  },
  "Progress in {title}": {
@@ -5012,6 +5092,11 @@
    "src/ui/about/about.ts"
   ]
  },
+ "Safari may clear this if you don’t open it for a week. Add LinguPengu to the Home Screen and open it from there to keep it.": {
+  "where": [
+   "src/ui/settings/data.ts"
+  ]
+ },
  "Sandokan, the pirate known as the Tiger of Malaysia, falls in love with the niece of an English lord. An adventure novel of jungles, sea fights and escapes.": {
   "where": [
    "public/samples/it/index.json"
@@ -5026,6 +5111,7 @@
  "Save": {
   "where": [
    "src/ui/library/library.ts",
+   "src/ui/library/translateAhead.ts",
    "src/ui/popup/bookCard.ts"
   ]
  },
@@ -5044,6 +5130,12 @@
    "src/ui/reader/wordsTab.ts",
    "src/ui/vocab/lookups.ts",
    "src/ui/vocab/practice.ts"
+  ]
+ },
+ "Save translations": {
+  "where": [
+   "src/ui/library/library.ts",
+   "src/ui/library/translateAhead.ts"
   ]
  },
  "Save word": {
@@ -5071,6 +5163,11 @@
  "Saved": {
   "where": [
    "src/ui/vocab/vocab.ts"
+  ]
+ },
+ "Saved {done} of {total} paragraphs. You can close this and go on reading, but keep LinguPengu open.": {
+  "where": [
+   "src/ui/library/translateAhead.ts"
   ]
  },
  "Saved {n} books to your account.": {
@@ -5113,6 +5210,11 @@
  "Saves the dictionary, every classic, the fonts and stroke order for {languages} on this device, so they work with no connection.": {
   "where": [
    "src/ui/settings/data.ts"
+  ]
+ },
+ "Saving translations of “{title}” stopped: {reason}": {
+  "where": [
+   "src/ui/library/translateAhead.ts"
   ]
  },
  "Saving {done} of {total} files ({mb} MB so far)…": {
@@ -5734,6 +5836,7 @@
  },
  "Stop": {
   "where": [
+   "src/ui/library/translateAhead.ts",
    "src/ui/popup/translation.ts",
    "src/ui/settings/invites.ts"
   ]
@@ -5766,6 +5869,16 @@
  "Stopped.": {
   "where": [
    "src/ui/popup/translation.ts"
+  ]
+ },
+ "Stopped. What was done is kept.": {
+  "where": [
+   "src/ui/library/translateAhead.ts"
+  ]
+ },
+ "Storage": {
+  "where": [
+   "src/ui/settings/data.ts"
   ]
  },
  "Storage error": {
@@ -6216,6 +6329,16 @@
    "src/store/db.ts"
   ]
  },
+ "The browser keeps all of this.": {
+  "where": [
+   "src/ui/settings/data.ts"
+  ]
+ },
+ "The browser may clear this if it runs low on space.": {
+  "where": [
+   "src/ui/settings/data.ts"
+  ]
+ },
  "The classics wear public-domain paintings and drawings.": {
   "where": [
    "src/ui/about/about.ts"
@@ -6406,6 +6529,12 @@
    "src/ui/library/importer.ts"
   ]
  },
+ "The next {n} chapters": {
+  "one": "The next {n} chapter",
+  "where": [
+   "src/ui/library/translateAhead.ts"
+  ]
+ },
  "The one you know best. Sentences you translate are shown in it, and it will be the default language of your home screen. You can change it any time in Settings.": {
   "where": [
    "src/ui/welcome.ts"
@@ -6439,6 +6568,11 @@
  "The serif of the screen titles, folios and numbers (a Latin subset).": {
   "where": [
    "src/ui/about/about.ts"
+  ]
+ },
+ "The server that translates needs an update to translate into your language.": {
+  "where": [
+   "src/ui/library/translateAhead.ts"
   ]
  },
  "The server that translates these needs an update to translate into your language.": {
@@ -6516,9 +6650,24 @@
    "src/translate/meanings.ts"
   ]
  },
+ "The translations of “{title}” are saved on this device.": {
+  "where": [
+   "src/ui/library/translateAhead.ts"
+  ]
+ },
  "The voice could not play. Tap Read again, or choose an iPad voice in Settings.": {
   "where": [
    "src/speech/tts.ts"
+  ]
+ },
+ "The whole book": {
+  "where": [
+   "src/ui/library/translateAhead.ts"
+  ]
+ },
+ "The whole paragraph, translated earlier:": {
+  "where": [
+   "src/ui/popup/translation.ts"
   ]
  },
  "The wife of a country doctor looks for a more exciting life in affairs and debt.": {
@@ -6585,6 +6734,11 @@
  "There is no text to import.": {
   "where": [
    "src/import/index.ts"
+  ]
+ },
+ "There is nothing to translate here.": {
+  "where": [
+   "src/ui/library/translateAhead.ts"
   ]
  },
  "These books are in {book}, so they are translated into {target}. {own} is used for your other books.": {
@@ -6787,6 +6941,11 @@
   "where": [
    "src/core/cloud.ts",
    "src/core/google.ts"
+  ]
+ },
+ "This chapter": {
+  "where": [
+   "src/ui/library/translateAhead.ts"
   ]
  },
  "This chapter could not be read.": {
@@ -7096,6 +7255,21 @@
    "src/ui/about/about.ts"
   ]
  },
+ "To have sentences translated there too, open a book’s menu in the library before you go and choose Save translations.": {
+  "where": [
+   "src/ui/about/about.ts"
+  ]
+ },
+ "To save more, open a book’s menu in the library and choose Save translations.": {
+  "where": [
+   "src/ui/settings/data.ts"
+  ]
+ },
+ "To the end of the book": {
+  "where": [
+   "src/ui/library/translateAhead.ts"
+  ]
+ },
  "Today": {
   "where": [
    "src/ui/settings/translation.ts",
@@ -7146,6 +7320,11 @@
    "src/ui/settings/settings.ts"
   ]
  },
+ "Translate again": {
+  "where": [
+   "src/ui/popup/translation.ts"
+  ]
+ },
  "Translate into": {
   "where": [
    "src/ui/settings/translation.ts"
@@ -7173,14 +7352,14 @@
    "src/ui/popup/meanings.ts"
   ]
  },
+ "Translates “{title}” ahead of time and keeps it on this device, so you can read whole paragraphs and sentences in translation with no connection, on a plane for example.": {
+  "where": [
+   "src/ui/library/translateAhead.ts"
+  ]
+ },
  "Translating the meanings into {language}…": {
   "where": [
    "src/ui/popup/meanings.ts"
-  ]
- },
- "Translating whole sentences (except word by word and Chrome’s own translator), finding new books and sync still need the internet.": {
-  "where": [
-   "src/ui/settings/data.ts"
   ]
  },
  "Translating…": {
@@ -7202,6 +7381,7 @@
  },
  "Translation failed.": {
   "where": [
+   "src/ui/library/translateAhead.ts",
    "src/ui/popup/meanings.ts",
    "src/ui/popup/translation.ts"
   ]
@@ -7224,6 +7404,11 @@
  "Translation through your account failed ({status}).": {
   "where": [
    "src/translate/account.ts"
+  ]
+ },
+ "Translations": {
+  "where": [
+   "src/ui/settings/data.ts"
   ]
  },
  "Treat this as one word in this book, with your own pinyin and meaning": {
@@ -7512,6 +7697,7 @@
  },
  "Voice": {
   "where": [
+   "src/ui/settings/data.ts",
    "src/ui/settings/speech.ts"
   ]
  },
@@ -7576,6 +7762,11 @@
  "What translates a sentence when you tap a word twice or drag across it.": {
   "where": [
    "src/ui/settings/translation.ts"
+  ]
+ },
+ "What works with no connection": {
+  "where": [
+   "src/ui/settings/data.ts"
   ]
  },
  "When I ask": {
@@ -8183,6 +8374,7 @@
  },
  "Your words": {
   "where": [
+   "src/ui/review/review.ts",
    "src/ui/siteGuide.ts"
   ]
  },
@@ -10054,6 +10246,12 @@
    "src/ui/review/review.ts"
   ]
  },
+ "{n} are saved already.": {
+  "one": "{n} is saved already.",
+  "where": [
+   "src/ui/library/translateAhead.ts"
+  ]
+ },
  "{n} bookmarks": {
   "one": "{n} bookmark",
   "where": [
@@ -10063,7 +10261,14 @@
  "{n} books": {
   "one": "{n} book",
   "where": [
-   "src/ui/library/library.ts"
+   "src/ui/library/library.ts",
+   "src/ui/settings/data.ts"
+  ]
+ },
+ "{n} books on this device.": {
+  "one": "{n} book on this device.",
+  "where": [
+   "src/ui/settings/data.ts"
   ]
  },
  "{n} cards": {
@@ -10246,6 +10451,18 @@
    "src/ui/reader/pagination.ts"
   ]
  },
+ "{n} paragraphs and sentences": {
+  "one": "{n} paragraph or sentence",
+  "where": [
+   "src/ui/settings/data.ts"
+  ]
+ },
+ "{n} paragraphs to translate, with {provider}.": {
+  "one": "{n} paragraph to translate, with {provider}.",
+  "where": [
+   "src/ui/library/translateAhead.ts"
+  ]
+ },
  "{n} places": {
   "one": "{n} place",
   "where": [
@@ -10424,6 +10641,11 @@
    "src/ui/popup/translation.ts"
   ]
  },
+ "{provider}, saved": {
+  "where": [
+   "src/ui/popup/translation.ts"
+  ]
+ },
  "{radical} ({char}), no. {num}, plus {n} strokes": {
   "one": "{radical} ({char}), no. {num}, plus {n} stroke",
   "where": [
@@ -10464,6 +10686,11 @@
  "{source} has no books in {lang} yet.": {
   "where": [
    "src/ui/library/findBooks.ts"
+  ]
+ },
+ "{texts} saved, from {books}.": {
+  "where": [
+   "src/ui/settings/data.ts"
   ]
  },
  "{title} corrections": {
@@ -10679,6 +10906,11 @@
  "“{title}” is already in your library. The button opens it.": {
   "where": [
    "src/ui/library/findBooks.ts"
+  ]
+ },
+ "“{title}” is being translated now: {done} of {total} paragraphs. This book can go next.": {
+  "where": [
+   "src/ui/library/translateAhead.ts"
   ]
  },
  "“{title}” is not available right now.": {

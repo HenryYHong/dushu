@@ -6,13 +6,14 @@ import { canSpeak, speak, stopSpeaking } from '../../speech/tts';
 import type { Grade, MountFn, VocabItem } from '../../types';
 import { clear, h } from '../dom';
 import { icon } from '../icons';
-import { contextEl, pinyinEl, scriptView, textAttrs } from '../vocab/render';
+import { contextEl, keptTranslation, pinyinEl, scriptView, textAttrs } from '../vocab/render';
 import { isChinese } from '../../lang/active';
 import { pageTitle } from '../pageHead';
 import { celebrate } from './celebrate';
 import { animatePengu, penguEl } from '../pengu';
 import { describeNextDue, ReviewSession } from './queue';
-import { reviewCards, reviewParts } from './learning';
+import { practiceRows, reviewCards, reviewParts } from './learning';
+import { openPractice } from '../vocab/practice';
 import { num, tt, ttm, ttn, ttx } from '../../i18n';
 import { EASE, EASE_IN, EASE_OUT, canMove, countUp, play } from './motion';
 import { attachSwipe } from './swipe';
@@ -90,7 +91,8 @@ export const mount: MountFn = (root, _params, ctx) => {
   // ------------------------------------------------------------ empty ---
   async function showEmpty(): Promise<void> {
     const next = await nextDueAmongAll();
-    const total = (await store.vocab.list()).length;
+    const words = await store.vocab.list();
+    const total = words.length;
     if (!alive) return;
     clear(screen);
     const msg = total === 0
@@ -99,13 +101,19 @@ export const mount: MountFn = (root, _params, ctx) => {
          h('a.btn', { href: '#/' }, icon('book'), tt('Open the library'))]
       : [h('h2.rev-empty-title', null, tt('Nothing due right now')),
          h('p', null, next ? nextDueLine(next) : tt('You are all caught up.')),
-         h('a.btn', { href: '#/vocab' }, icon('list'), tt('See your words'))];
+         h('div.rev-empty-actions', null, practiceButton(words, true), h('a.btn', { href: '#/vocab' }, icon('list'), tt('See your words'))),
+         h('p.rev-practice-note.muted', null, tt('Practice is extra: it doesn’t change when your cards are due.'))];
     // Pengu: waving at someone with no cards yet, jumping for someone who is all caught up.
     cardHost = null;
     const pengu = penguEl(total === 0 ? 'wave' : 'cheer', 'rev-pengu');
     screen.append(head(), h('div.card.rev-empty', null, pengu, ...msg));
     animatePengu(pengu, 'pop', 60);
     animatePengu(pengu, total === 0 ? 'wave' : 'hop', 380);
+  }
+
+  /** With nothing due (a long flight), the saved words that need it most can still be practiced, off the schedule. */
+  function practiceButton(words: VocabItem[], primary: boolean): HTMLElement {
+    return h(primary ? 'button.btn.btn-primary' : 'button.btn', { type: 'button', onclick: () => openPractice(ctx, practiceRows(words), tt('Your words')) }, icon('cards'), tt('Practice anyway'));
   }
 
   // -------------------------------------------------------------- card ---
@@ -154,6 +162,7 @@ export const mount: MountFn = (root, _params, ctx) => {
         canSpeak() ? h('button.icon-btn.rev-speak', { type: 'button', title: tt('Play audio (P)'), 'aria-label': tt('Play audio'), onclick: (e: Event) => { e.stopPropagation(); speakNow(); } }, icon('speaker')) : null,
       ),
       h('p.rev-gloss', null, cur.gloss),
+      cur.context?.sentence ? keptTranslation(ctx, cur.context.sentence, 'rev-ctx-tr') : null,
       cur.context?.bookTitle ? h('p.rev-source.muted', null, tt('From {title}', { title: view.text(cur.context.bookTitle) })) : null,
     );
     const reveal = h('button.btn.btn-primary.rev-reveal', { type: 'button', hidden: revealed, onclick: (e: Event) => { e.stopPropagation(); reveal_(); } },
@@ -313,7 +322,7 @@ export const mount: MountFn = (root, _params, ctx) => {
     if (!session) return;
     const s = session.summary();
     const next = await nextDueAmongAll();
-    const parts = await reviewParts(store);
+    const [parts, words] = await Promise.all([reviewParts(store), store.vocab.list()]);
     const dueNow = parts.due + parts.fresh;
     if (!alive) return;
     clear(screen);
@@ -344,7 +353,7 @@ export const mount: MountFn = (root, _params, ctx) => {
         : parts.fresh ? ttn(parts.fresh, '{n} new card from words you looked up.', '{n} new cards from words you looked up.')
         : next ? nextDueLine(next) : tt('All your cards are scheduled.')),
       h('div.rev-summary-actions', null,
-        dueNow ? h('button.btn.btn-primary', { type: 'button', onclick: () => void start(true) }, tt('Keep going')) : null,
+        dueNow ? h('button.btn.btn-primary', { type: 'button', onclick: () => void start(true) }, tt('Keep going')) : words.length ? practiceButton(words, true) : null,
         h('a.btn', { href: '#/vocab' }, icon('list'), tt('Back to words')),
         h('a.btn.btn-ghost', { href: '#/' }, tt('Library')),
       ),

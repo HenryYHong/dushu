@@ -187,7 +187,7 @@ export function createChromeTranslator(to: string = DEFAULT_TARGET): ChromeTrans
       // Traditional text uses the zh-Hant model when it is ready; otherwise the plain zh one, as before.
       const source: Source = !isChinese() ? baseSource() : sourceFor(req.text) === 'zh-Hant' && (await rawAvailability('zh-Hant', target)) === 'yes' ? 'zh-Hant' : 'zh';
       const tr = await create(source, target);
-      const chunks = chunkText(req.text, CHUNK);
+      const chunks = chunkText(req.text, CHUNK, lang().spaced);
       // Japanese and Chinese put no space between sentences: 彼は去った。彼は来た。, not 彼は去った。 彼は来た。
       const joiner = chunkJoiner(target);
       let done = '';

@@ -1,5 +1,9 @@
 // Dushu service worker: makes the installed app work offline.
-//   - index.html: network first (so a new build shows up), cached copy when offline
+//   - index.html: this build's own copy, stored at install, so the app opens at once and always with the files it was built
+//     with (on a plane's Wi-Fi with no internet too, where asking the network first waited seconds). It used to come from the
+//     network first: a new release's page then opened over the old release's files, and on a bad connection, where the page
+//     arrived and its code did not, the app was blank. A new release comes as a new worker (the browser checks for one on every
+//     visit), whole or not at all: see install.
 //   - assets/ (hashed JS and CSS, the PDF worker and its Chinese CMaps): cache first, precached at install. A hashed file the
 //     previous build already stored is copied from its cache, not downloaded again.
 //   - data/, fonts/, samples/: cache first, in their own cache that survives app updates. The two small Newsreader files
@@ -19,7 +23,9 @@
 //     each file the old caches hold that is still in the app is carried into the new cache. One whose content did not change
 //     (content-hashes.json, written by the build, against the copy kept from the last install) is copied without a download;
 //     one that changed is fetched, and if that fails the old copy is kept rather than lost, so the app still works offline.
-//   - A new version installs in the background and waits; the page shows "Reload" and sends SKIP_WAITING.
+//   - A new version installs in the background and waits; the page shows "Reload" and sends SKIP_WAITING. It installs only
+//     with its page and all its code: if the connection drops halfway, the install fails, the version before goes on working
+//     (offline too), and the next visit tries again from where this one stopped.
 // The __PLACEHOLDERS__ below are filled in by the build (see vite.config.ts); in dev this file is not used.
 const BUILD = '__BUILD__';
 const DATA_VERSION = '__DATA_VERSION__';
@@ -63,14 +69,39 @@ const langCache = (id) => `dushu-lang-${id}-${LANG_VERSIONS[id]}`;
 // Vite names every built file in assets/ with a hash of its contents (name-HASH.ext).
 const isHashed = (p) => /^assets\/.+-[\w-]{8}\.\w+$/.test(p);
 
+const isCode = (p) => /\.(?:m?js|css)$/.test(p);
+const isHtml = (res) => /text\/html/i.test(res.headers.get('content-type') || '');
+
+/** The built files a page loads (its script and stylesheet), by path. */
+const builtFilesOf = (html) => [...html.matchAll(/(?:src|href)="[^"]*?(assets\/[^"?#]+)"/g)].map((m) => m[1]);
+
+/**
+ * Stores the page this worker was built with. While a release is going out, a server can answer with the page of another build:
+ * its code is not in this build's list, so it is refused (stored, the app could never open offline).
+ */
+async function storePage(cache) {
+  const res = await fetch(new Request('./', { cache: 'no-cache' }));
+  if (!res.ok || !isHtml(res)) throw new Error('The page did not come.');
+  const known = new Set([...SHELL, ...FONT_SHEETS]);
+  if (builtFilesOf(await res.clone().text()).some((p) => !known.has(p))) throw Object.assign(new Error('The page is of another build.'), { final: true });
+  await cache.put('./', res);
+}
+
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
     const app = await caches.open(APP_CACHE);
     const stat = await caches.open(STATIC_CACHE);
-    // One missing file must not fail the install: the app still works online, and the next visit retries.
     // 'no-cache' asks the server whether the copy the page already downloaded is current: on a first visit the dictionary
     // comes back as "not modified" instead of a second 9 MB download, and a changed file is still never stored stale.
-    const add = (cache, paths) => Promise.all(paths.map((p) => cache.add(new Request(p, { cache: 'no-cache' })).catch(() => {})));
+    const fetchFile = (cache, p) => cache.add(new Request(p, { cache: 'no-cache' }));
+    // The page and its code: a file that will not come fails the install (the version before stays, whole). Each is asked for
+    // up to three times, since one dropped request is common on a weak connection.
+    const need = async (get) => {
+      for (let tries = 0; ; tries++) {
+        try { return await get(); } catch (e) { if (tries >= 2 || (e && e.final)) throw e; }
+        await new Promise((r) => setTimeout(r, 300 * (tries + 1)));
+      }
+    };
     // A hashed name always holds the same bytes, so a file an earlier build stored is copied instead of downloaded.
     const reuse = async (cache, p) => {
       const old = isHashed(p) && await caches.match(p, MATCH);
@@ -80,7 +111,9 @@ self.addEventListener('install', (event) => {
     };
     const fresh = [];
     for (const p of SHELL) if (!(await reuse(app, p).catch(() => false))) fresh.push(p);
-    await add(app, ['./', ...fresh]);
+    await need(() => storePage(app));
+    // Pictures and the PDF reader's character maps can be missing without breaking a screen: each is stored when first used.
+    await Promise.all(fresh.map((p) => (isCode(p) ? need(() => fetchFile(app, p)) : fetchFile(app, p).catch(() => {}))));
     for (const p of FONT_SHEETS) await reuse(app, p).catch(() => false);
     // A file the page already downloaded on a first visit, or that the previous offline copy kept (an update that changed
     // other files, such as the list of classics), is checked with the server (a tiny "not modified" when it is current) and
@@ -190,25 +223,28 @@ self.addEventListener('activate', (event) => {
   })());
 });
 
-// The app shell. Only a real HTML page for the app's own root is ever stored as the shell: a navigation to some other
-// same-origin file (the manifest, an icon, a data file opened in a tab) must not replace it.
 const isShellPath = (p) => p === '' || p === 'index.html';
-const isHtml = (res) => /text\/html/i.test(res.headers.get('content-type') || '');
 
-async function networkFirst(request, cacheName, timeoutMs, shell) {
+/** The app's page: this build's stored copy. Without one (the browser cleared it) the server's, and the copy is stored again. */
+async function page(request) {
+  const cache = await caches.open(APP_CACHE);
+  const hit = await cache.match('./', MATCH);
+  if (hit) return hit;
+  // A navigation can't be copied with options, so it is fetched by its address, and asked of the server every time (no-cache).
+  const res = await fetch(request.url, { cache: 'no-cache', credentials: 'same-origin' });
+  storePage(cache).catch(() => {});
+  return res;
+}
+
+/** Another page of the site (the privacy page, an icon opened in a tab): the server's, or a stored copy when it does not answer. */
+async function networkFirst(request, cacheName, timeoutMs) {
   const cache = await caches.open(cacheName);
   try {
-    const res = await Promise.race([
-      // Asked of the server every time (no-cache revalidates), not taken from the browser's cache: GitHub Pages lets the
-      // page be reused for 10 minutes, which kept a new version from showing. A navigation can't be copied with options,
-      // so it is fetched by its address.
+    return await Promise.race([
       fetch(request.url, { cache: 'no-cache', credentials: 'same-origin' }),
       new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), timeoutMs)),
     ]);
-    if (shell && res.ok && res.status === 200 && isHtml(res)) cache.put('./', res.clone()).catch(() => {});
-    return res;
   } catch {
-    if (shell) return (await cache.match('./', MATCH)) || Response.error();
     return (await cache.match(request, { ...MATCH, ignoreSearch: true })) || Response.error();
   }
 }
@@ -260,8 +296,10 @@ self.addEventListener('fetch', (event) => {
   const path = relPath(url);
   if (path.startsWith('api/')) return; // Private model, books and audio must never be cached.
 
-  if (request.mode === 'navigate' || isShellPath(path)) {
-    event.respondWith(networkFirst(request, APP_CACHE, 4000, isShellPath(path)));
+  if (isShellPath(path)) {
+    event.respondWith(page(request).catch(() => Response.error()));
+  } else if (request.mode === 'navigate') {
+    event.respondWith(networkFirst(request, APP_CACHE, 4000));
   } else if (isFontSlice(path)) {
     // Hashed file names never change, so this cache outlives every app and data update.
     event.respondWith(cacheFirst(request, FONT_CACHE));

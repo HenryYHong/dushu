@@ -1,6 +1,7 @@
 // An optional, on-device context suggestion. It never replaces dictionary entries and never contacts a cloud host.
 import type { Translator } from '../types';
 import { dictionaryContextMeaning, wordSenseHint } from './contextSense';
+import { timeLimit } from '../core/timeLimit';
 import { chunkText } from './chunk';
 import { contextWindow, translateChecked, unverifiedDetail, type CheckIssue, type TranslateOptions } from './prompt';
 import { bridgeFetch, hasMacBridge } from '../core/macBridge';
@@ -39,7 +40,7 @@ async function localModel(signal?: AbortSignal): Promise<string> {
 }
 
 function boundedSignal(signal: AbortSignal | undefined, timeout: number): AbortSignal {
-  return signal ? AbortSignal.any([signal, AbortSignal.timeout(timeout)]) : AbortSignal.timeout(timeout);
+  return timeLimit(timeout, signal);
 }
 
 async function readGeneration(response: Response, onDelta?: (text: string) => void): Promise<string> {

@@ -1,7 +1,8 @@
 // Text to speech with the Web Speech API. Contract: ARCHITECTURE.md §4.8.
 import { detectScript } from '../core/text';
+import { timeLimit } from '../core/timeLimit';
 import { bridgeFetch, hasMacBridge } from '../core/macBridge';
-import { cloudFetch, cloudSession } from '../core/cloud';
+import { cloudFetch, cloudReachable, cloudSession } from '../core/cloud';
 import { isChinese as readingChinese, lang as readingLang } from '../lang/active';
 import { langName, tt } from '../i18n';
 
@@ -87,19 +88,23 @@ function nativeVoices(): Promise<SpeechSynthesisVoice[]> {
  * device signed in has a natural Chinese voice without the Mac. It needs the internet; without it this device's voice reads.
  */
 export const ACCOUNT_VOICE = 'dushu-cloud:zh';
+/** How long reading aloud waits to hear whether the account's server can be reached, when that is not known. */
+const REACH_WAIT_MS = 1500;
 const isAccountVoice = (v: SpeechSynthesisVoice) => v.voiceURI.startsWith('dushu-cloud:');
 /** A voice whose audio is made elsewhere (the Mac, the sync server) and played here, rather than spoken by this browser. */
 const isRendered = (v: SpeechSynthesisVoice) => v.voiceURI.startsWith('dushu-mac:') || isAccountVoice(v);
-function accountVoices(): SpeechSynthesisVoice[] {
+async function accountVoices(): Promise<SpeechSynthesisVoice[]> {
   // The account's voice is Chinese only (MeloTTS reads Mandarin).
   if (!readingChinese() || !cloudSession() || typeof Audio === 'undefined') return [];
-  if (typeof navigator !== 'undefined' && navigator.onLine === false) return [];
+  // Out of reach (offline, or a network with no internet), this device's own voice reads. A tap on Read is not kept waiting for
+  // the answer (iPadOS starts a voice only soon after a tap): the question goes on, and the next tap knows.
+  if (!await Promise.race([cloudReachable(), new Promise<boolean>((r) => setTimeout(() => r(false), REACH_WAIT_MS))])) return [];
   return [{ voiceURI: ACCOUNT_VOICE, name: 'Melo', lang: 'zh-CN', localService: false, default: false } as SpeechSynthesisVoice];
 }
 
 async function loadVoices(): Promise<SpeechSynthesisVoice[]> {
-  const [browser, native] = await Promise.all([browserVoices(), nativeVoices()]);
-  return [...native, ...accountVoices(), ...browser];
+  const [browser, native, account] = await Promise.all([browserVoices(), nativeVoices(), accountVoices()]);
+  return [...native, ...account, ...browser];
 }
 
 /** Chinese voices, zh-CN first, then zh-TW, zh-HK, others; on-device voices before network ones. */
@@ -287,7 +292,7 @@ export const renderTimeout = (text: string) => 5000 + 60 * text.length;
 
 async function renderNative(text: string, voice: SpeechSynthesisVoice, signal: AbortSignal, marks: number[] = []): Promise<{ blob: Blob; marks: Marks }> {
   try {
-    const limit = AbortSignal.any([signal, AbortSignal.timeout(renderTimeout(text))]);
+    const limit = timeLimit(renderTimeout(text), signal);
     for (let wait = 100; ; wait *= 2) {
       const response = await bridgeFetch('/api/native-speech', { method: 'POST', signal: limit,
         headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(marks.length ? { text, voice: voice.voiceURI, marks } : { text, voice: voice.voiceURI }) });
@@ -307,7 +312,7 @@ async function renderNative(text: string, voice: SpeechSynthesisVoice, signal: A
 async function renderAccount(text: string, signal: AbortSignal): Promise<{ blob: Blob; marks: Marks }> {
   let response: Response | null;
   try {
-    response = await cloudFetch('/speech', { method: 'POST', signal: AbortSignal.any([signal, AbortSignal.timeout(renderTimeout(text) + 10_000)]),
+    response = await cloudFetch('/speech', { method: 'POST', signal: timeLimit(renderTimeout(text) + 10_000, signal),
       headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) });
   } catch (error) {
     if (signal.aborted) throw error;

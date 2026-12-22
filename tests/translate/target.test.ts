@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 // Translating into a language other than English: the reader picks it (Settings > Translation > Translate into), every
 // translator takes it, the servers accept only a listed one, and English, the default, is exactly what it always was.
+import { resetReach } from '../../src/core/cloud';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -318,7 +319,7 @@ describe('the translation panel', () => {
 
   it('asks in the chosen language, names it, and marks the answer as that language', async () => {
     const { panel, urls } = await panelFor('zh', 'ar');
-    expect(decodeURIComponent(urls[0])).toContain('langpair=zh-CN|ar');
+    expect(decodeURIComponent(urls.find((u) => u.includes('langpair')) ?? '')).toContain('langpair=zh-CN|ar');
     expect(panel.el.querySelector('.pp-section')?.textContent).toBe('Arabic translation');
     const text = panel.el.querySelector('.pp-tr-text') as HTMLElement;
     expect([text.lang, text.dir]).toEqual(['ar', 'rtl']);
@@ -327,7 +328,7 @@ describe('the translation panel', () => {
 
   it('stays as it was for English', async () => {
     const { panel, urls } = await panelFor('zh', 'en');
-    expect(decodeURIComponent(urls[0])).toContain('langpair=zh-CN|en');
+    expect(decodeURIComponent(urls.find((u) => u.includes('langpair')) ?? '')).toContain('langpair=zh-CN|en');
     expect(panel.el.querySelector('.pp-section')?.textContent).toBe('Translation');
     expect((panel.el.querySelector('.pp-tr-text') as HTMLElement).hasAttribute('lang')).toBe(false);
     panel.destroy();
@@ -584,6 +585,7 @@ describe('a server from before the choice', () => {
   });
 
   it('gets its English answer shown as English in a Spanish panel, with a note saying why', async () => {
+    resetReach(); // an earlier test's server did not answer
     vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ text: 'He left.' })));
     localStorage.setItem('dushu.cloud.url.v1', 'https://sync.test');
     localStorage.setItem('dushu.cloud.v1', JSON.stringify({ token: 't', email: 'reader@example.com' }));

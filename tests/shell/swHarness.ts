@@ -35,7 +35,8 @@ export function loadWorker(opts: WorkerOptions) {
   const added: string[] = [];
   /** Every URL the worker asked the network for (add() included). */
   const requests: string[] = [];
-  const files = opts.files ?? {};
+  // The server always has the app's page (install needs it), unless a test says what is there instead.
+  const files: NonNullable<WorkerOptions['files']> = { '/': { type: 'text/html; charset=utf-8', body: '<!doctype html><title>LinguPengu</title>' }, ...opts.files };
   let fetched = 0;
   const inits: (RequestInit | undefined)[] = [];
   const key = (r: Request | string) => new URL(typeof r === 'string' ? r : r.url, 'https://app.test/').href;
