@@ -319,6 +319,12 @@ export function createPager(o: PagerOptions): Pager {
     return l;
   }
 
+  /**
+   * A block's pieces, one for each page it is on. A paragraph drawn a little lower for its pinyin (reader.css .rd-paged.rd-grid
+   * .rd-p) that ends on the last line of a page reports that little on the next page too, in WebKit: no line of text is as thin.
+   */
+  const pieces = (el: Element): DOMRect[] => Array.from(el.getClientRects()).filter((r, i) => i === 0 || r.height >= 8);
+
   /** Read which page each of blocks [from, to) landed on. They must be revealed (and rendered). */
   function measureBlocks(l: Layout, from: number, to: number): void {
     const el = l.view.el;
@@ -326,7 +332,7 @@ export function createPager(o: PagerOptions): Pager {
     const base = el.getBoundingClientRect().left;
     let prevLast = from > 0 && l.cols[from - 1] ? l.cols[from - 1].last : 0;
     for (let i = from; i < to; i++) {
-      const rects = l.view.blocks[i].el.getClientRects();
+      const rects = pieces(l.view.blocks[i].el);
       let first = prevLast;
       let last = prevLast;
       if (rects.length) {
@@ -787,7 +793,7 @@ export function createPager(o: PagerOptions): Pager {
       const m = l.view.el.getBoundingClientRect();
       const base = m.left;
       const mTop = m.top;
-      const rects = Array.from(b.el.getClientRects());
+      const rects = pieces(b.el);
       const idx = rects.findIndex((r) => pageAtX(r.left - base, geom.paperW) === page);
       if (idx < 0) continue;
       const r = rects[idx];

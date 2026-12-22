@@ -33,9 +33,7 @@ import { accountBooks as accountBooksList, accountFileOf, accountBooksHere, forg
 import { isChinese, lang } from '../../lang/active';
 import { langName, num, tt, ttm, ttn } from '../../i18n';
 import { forgetBookTranslations, hasBookTranslations } from '../../core/savedTranslations';
-
-/** "Save translations", once it has been opened: deleting a book ends its job. Before that there is none. */
-let translateAhead: typeof import('./translateAhead') | null = null;
+import { forgetAhead } from './keepAhead';
 
 /**
  * A book's length as a reader thinks of it: characters for Chinese and Japanese, words for the languages written with spaces
@@ -510,7 +508,7 @@ export const mount: MountFn = (root, _params, ctx) => {
         });
         openMenu(menuBtn, [
           { label: tt('Rename'), icon: 'pen', run: () => void rename(b) },
-          { label: tt('Save translations'), icon: 'translate', run: () => void import('./translateAhead').then((m) => (translateAhead = m).openTranslateAhead(ctx, b, shown(b.title))).then(() => backToMenu(b.id)) },
+          { label: tt('Save translations'), icon: 'translate', run: () => void import('./translateAhead').then((m) => m.openTranslateAhead(ctx, b, shown(b.title))).then(() => backToMenu(b.id)) },
           ...(fromMac ? [] : [{ label: tt('Delete'), icon: 'trash' as const, danger: true, run: () => void remove(b) }]),
           { heading: tt('Cover'), options: [pick('auto'), pick('classic'), pick('modern')] },
         ], card);
@@ -579,8 +577,10 @@ export const mount: MountFn = (root, _params, ctx) => {
     try {
       await store.books.remove(b.id);
       forgetBookInAccount(b);
-      // Only once its job has ended: an answer being stored at this moment would be written after the rest is deleted.
-      void Promise.resolve(translateAhead?.stopFor(b.id)).then(() => forgetBookTranslations(b.id));
+      forgetAhead(b.id);
+      // Only once its job has ended: an answer being stored at this moment would be written after the rest is deleted. (A job
+      // module that does not load has no job.)
+      void import('./translateAhead').then((m) => m.stopFor(b.id)).catch(() => {}).then(() => forgetBookTranslations(b.id));
       if (alive) ctx.toast(tt('Deleted “{title}”.', { title: shown(b.title) }));
     } catch (e) {
       ctx.toast(e instanceof Error ? e.message : tt('Could not delete the book.'));

@@ -501,6 +501,8 @@ export function createToc(ctx: AppContext, book: BookMeta, onPick: (index: numbe
   }
 
   function onKey(e: KeyboardEvent) {
+    // Practice, opened from the Words tab, lies over the drawer and has the keys until it closes.
+    if (document.querySelector('.prc-overlay')) return;
     if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); close(); return; }
     if (e.key === 'Tab') {
       const items = focusables();

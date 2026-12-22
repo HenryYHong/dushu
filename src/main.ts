@@ -552,6 +552,7 @@ async function boot(): Promise<void> {
     void first.then(() => watchServiceWorker(ctx));
     // What "Save for offline use" saved stays whole: files that are new are fetched by themselves (core/offlineKeep.ts).
     void dictSettled.then(() => import('./core/offlineKeep')).then((m) => m.startKeepingOffline(ctx)).catch(() => {});
+    void dictSettled.then(() => import('./ui/library/keepAhead')).then((m) => m.startKeepingAhead(ctx)).catch(() => {});
   }
 }
 

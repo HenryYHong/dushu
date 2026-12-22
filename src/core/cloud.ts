@@ -240,6 +240,11 @@ export function inTime<T>(answer: Promise<T>): Promise<T | null> {
 export function cloudReachable(): Promise<boolean> {
   if (cloudDown()) return Promise.resolve(false);
   if (heardAt && Date.now() - heardAt < UP_MS) return Promise.resolve(true);
+  return question();
+}
+
+/** One small question, whatever is known, shared by all who ask while it is open. */
+function question(): Promise<boolean> {
   const base = cloudBase();
   if (!base) return Promise.resolve(false);
   if (!asking) {
@@ -257,4 +262,35 @@ async function ask(base: string): Promise<boolean> {
   answer.then(heard, (e) => notHeard(e, at, signal));
   // Another request may have been answered while this one waited.
   try { return await inTime(answer) !== null || heardAt >= at; } catch { return false; }
+}
+
+/** How long a request goes with nothing heard before the server is asked whether it is still there. */
+export const SILENCE_MS = 6000;
+
+/**
+ * A signal for a request that may rightly take long (a translation), which `signal` (when given) can also stop. A connection that
+ * dies just after an answer (a tunnel, hotel Wi-Fi) looks like a model that is slow to start, so while nothing comes, the small
+ * question is asked: a server that answers it is waited for, and one that does not is given up on, as a request that ran out of
+ * time. `end` when the request is over.
+ */
+export function whileAnswering(signal?: AbortSignal | null): { signal: AbortSignal; end(): void } {
+  const both = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let over = false;
+  const end = () => { over = true; clearTimeout(timer); signal?.removeEventListener('abort', stop); };
+  const stop = () => { end(); both.abort(signal?.reason); };
+  const watch = () => {
+    timer = setTimeout(() => void question().then((there) => {
+      if (over) return;
+      if (there) { watch(); return; }
+      end();
+      both.abort(new DOMException('no answer', 'TimeoutError'));
+    }), SILENCE_MS);
+  };
+  if (signal?.aborted) stop();
+  else {
+    signal?.addEventListener('abort', stop);
+    watch();
+  }
+  return { signal: both.signal, end };
 }

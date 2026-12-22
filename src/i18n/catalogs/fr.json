@@ -2579,7 +2579,7 @@
  "A day’s free allowance covers about {n} of these paragraphs. What is done is kept, and you can go on the next day.": "Le quota gratuit d’une journée couvre environ {n} de ces paragraphes. Ce qui est fait est conservé, et vous pourrez continuer le lendemain.",
  "Cards": "Cartes",
  "Choose words with the arrow keys": "Choisir des mots avec les touches fléchées",
- "Fill the gap": "Compléter la phrase",
+ "Fill the gap": "Texte à trous",
  "It covers this language only. Your reading streak is kept by signing in.": "Elle ne couvre que cette langue. Votre série de lecture est conservée si vous vous connectez.",
  "Its saved translations are deleted too.": "Ses traductions enregistrées sont supprimées aussi.",
  "Not quite. It’s {word}.": "Pas tout à fait. C’est {word}.",
@@ -2595,5 +2595,34 @@
   "other": "{n} à revoir"
  },
  "LinguPengu is for reading real books in {language}.": "LinguPengu sert à lire de vrais livres en {language}.",
- "After that, files that are new are added by themselves whenever you open the app with a connection.": "Ensuite, les nouveaux fichiers s’ajoutent tout seuls quand vous ouvrez l’app avec une connexion."
+ "After that, files that are new are added by themselves whenever you open the app with a connection.": "Ensuite, les nouveaux fichiers s’ajoutent tout seuls quand vous ouvrez l’app avec une connexion.",
+ "Listen [practice]": "Écouter",
+ "Write [practice]": "Écrire",
+ "What does it mean?": "Que veut dire ce mot ?",
+ "Play again": "Réécouter",
+ "Show me": "Montrez-moi",
+ "Write the word here, stroke by stroke.": "Écrivez le mot ici, trait par trait.",
+ "You will see this one again.": "Ce mot reviendra.",
+ "Write it": "L’écrire",
+ "Practice the first {n} words of this list, small grammar words left out": "S’exercer sur les {n} premiers mots de cette liste, sans les petits mots grammaticaux",
+ "Keep going as I read": "Continuer pendant ma lecture",
+ "As you read on, LinguPengu saves the next chapters by itself whenever it has a connection.": "Au fil de votre lecture, LinguPengu enregistre tout seul les chapitres suivants dès qu’il a une connexion.",
+ "Paused: it would use Claude now, which is paid for by use. To allow that, turn this off and on again.": "En pause : Claude serait utilisé maintenant, et il est payant à l’usage. Pour l’autoriser, désactivez puis réactivez cette option.",
+ "Before you read a chapter, open Words in the chapter list and tap Practice. You learn its new words as cards, in their sentences, by ear, or by writing them stroke by stroke.": "Avant de lire un chapitre, ouvrez Mots dans la liste des chapitres et touchez S’entraîner. Vous apprenez ses mots nouveaux avec des cartes, dans leurs phrases, à l’oreille ou en les écrivant trait par trait.",
+ "Before you read a chapter, open Words in the chapter list and tap Practice. You learn its new words as cards, in their sentences or by ear.": "Avant de lire un chapitre, ouvrez Mots dans la liste des chapitres et touchez S’entraîner. Vous apprenez ses mots nouveaux avec des cartes, dans leurs phrases ou à l’oreille.",
+ "Save the {n} missed words to flashcards": {
+  "one": "Ajouter le mot manqué aux cartes mémoire",
+  "many": "Ajouter les {n} mots manqués aux cartes mémoire",
+  "other": "Ajouter les {n} mots manqués aux cartes mémoire"
+ },
+ "Next {n} words": {
+  "one": "Mot suivant",
+  "many": "{n} mots suivants",
+  "other": "{n} mots suivants"
+ },
+ "{n} words were left out: their strokes need the internet.": {
+  "one": "Un mot a été laissé de côté : ses traits demandent internet.",
+  "many": "{n} mots ont été laissés de côté : leurs traits demandent internet.",
+  "other": "{n} mots ont été laissés de côté : leurs traits demandent internet."
+ }
 }

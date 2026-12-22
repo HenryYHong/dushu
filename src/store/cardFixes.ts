@@ -1,9 +1,9 @@
-// Saved words whose meaning was wrong in the dictionary they were saved from. A card keeps the meaning and the traditional
-// spelling it was saved with, so a dictionary fix alone would leave "药: leaf of the iris" in Review for good. The store
-// corrects such cards when it opens.
-import type { SyncRow, VocabItem } from '../types';
+// Saved and looked-up words whose meaning was wrong in the dictionary they were saved from. A card keeps the meaning and the
+// traditional spelling it was saved with, and a looked-up word its meaning, so a dictionary fix alone would leave "药: leaf of the
+// iris" in Review and Practice for good. The store corrects such words when it opens.
+import type { LookupRow, SyncRow, VocabItem } from '../types';
 import { isOtherWord } from '../core/reading';
-import { canonical, hash } from '../core/syncKeys';
+import { canonical, hash, lookupKey } from '../core/syncKeys';
 
 interface CardFix {
   /** How the wrong meaning began: a card with any other (the reader's own book's, another reading's) is left alone. */
@@ -39,7 +39,7 @@ const CARD_FIXES: Readonly<Record<string, CardFix>> = {
  * know", 松散些 "to relax a little", or a page that wrote the rarer traditional character itself (鍾, 証). Only the letters
  * beside the word are known here, not how the page was cut, so one and two of them are tried: in doubt the card stays.
  */
-function rightInItsSentence(card: VocabItem): boolean {
+function rightInItsSentence(card: Pick<VocabItem, 'simp' | 'trad' | 'context'>): boolean {
   const sentence = card.context?.sentence ?? '';
   const word = [card.simp, card.trad].find((w) => w && sentence.includes(w));
   if (!word) return false;
@@ -57,22 +57,45 @@ export function correctedCard(card: VocabItem): VocabItem | null {
   return { ...card, trad: fix.trad, gloss: fix.gloss, ...(fix.pinyin ? { pinyin: fix.pinyin } : {}) };
 }
 
-/** A card's signature without its book, as sync keeps it on the card's row (core/sync.ts bareOf). */
-const bareOf = (card: VocabItem) => hash(canonical(card.context ? { ...card, context: { ...card.context, bookId: undefined } } : card));
+/**
+ * The looked-up word as it would be kept today, or null when it is right as it is. It has no traditional spelling, only the word
+ * as the page had it, which says as much where the page wrote the rarer character itself (鍾).
+ */
+export function correctedLookup(row: LookupRow): LookupRow | null {
+  const fix = Object.hasOwn(CARD_FIXES, row.id) ? CARD_FIXES[row.id] : undefined;
+  if (!fix || !row.gloss.startsWith(fix.was) || (row.word !== row.id && row.word !== fix.trad)) return null;
+  if (rightInItsSentence({ simp: row.id, trad: row.word, context: row.context })) return null;
+  return { ...row, gloss: fix.gloss, ...(fix.pinyin ? { pinyin: fix.pinyin } : {}) };
+}
+
+/** A word's signature without its book, as sync keeps it on the word's row (core/sync.ts bareOf). */
+const bareOf = (word: Pick<VocabItem, 'context'>) => hash(canonical(word.context ? { ...word, context: { ...word.context, bookId: undefined } } : word));
+/** A looked-up word as sync signs it: its day and word are in its key. */
+const lookupBare = ({ day: _d, id: _i, ...rest }: LookupRow) => bareOf(rest);
 
 /**
- * The writes that correct the saved words. Each device corrects its own, so a correction must not go to sync as a change made
- * now: that would undo a review or a deletion made meanwhile on another device. The card's sync row gets the corrected card's
- * signature with it, and sync sees nothing to send. (A row from before rows kept that signature waits until a sync adds it.)
+ * The writes that correct the saved and looked-up words. Each device corrects its own, so a correction must not go to sync as a
+ * change made now: that would undo a review or a deletion made meanwhile on another device, and every device would send its rows.
+ * The word's sync row gets the corrected word's signature with it, and sync sees nothing to send. (A row from before rows kept
+ * that signature waits until a sync adds it.) A copy of a looked-up word that another device still has as it was may win a merge
+ * (syncKeys.ts mergeLookups); the next opening corrects it again.
  */
-export function correctedCards(cards: readonly VocabItem[], rows: ReadonlyMap<string, SyncRow>) {
-  const ops: ({ op: 'put'; table: 'vocab'; value: VocabItem } | { op: 'put'; table: 'sync'; value: SyncRow })[] = [];
+export function correctedWords(cards: readonly VocabItem[], lookups: readonly LookupRow[], rows: ReadonlyMap<string, SyncRow>) {
+  const ops: ({ op: 'put'; table: 'vocab'; value: VocabItem } | { op: 'put'; table: 'lookups'; value: LookupRow } | { op: 'put'; table: 'sync'; value: SyncRow })[] = [];
+  /** Whether the word may be written; its sync row, if it has one, then says what it says now of the corrected word. */
+  const sign = (key: string, was: string, is: string): boolean => {
+    const row = rows.get(key);
+    if (row && row.bare === undefined) return false;
+    if (row?.bare === was) ops.push({ op: 'put', table: 'sync', value: { ...row, bare: is } });
+    return true;
+  };
   for (const card of cards) {
     const value = correctedCard(card);
-    const row = rows.get(`v:${card.id}`);
-    if (!value || (row && row.bare === undefined)) continue;
-    ops.push({ op: 'put', table: 'vocab', value });
-    if (row?.bare === bareOf(card)) ops.push({ op: 'put', table: 'sync', value: { ...row, bare: bareOf(value) } });
+    if (value && sign(`v:${card.id}`, bareOf(card), bareOf(value))) ops.push({ op: 'put', table: 'vocab', value });
+  }
+  for (const row of lookups) {
+    const value = correctedLookup(row);
+    if (value && sign(lookupKey(row.day, row.id), lookupBare(row), lookupBare(value))) ops.push({ op: 'put', table: 'lookups', value });
   }
   return ops;
 }

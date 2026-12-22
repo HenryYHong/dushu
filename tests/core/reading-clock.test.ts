@@ -66,6 +66,25 @@ describe('the reading clock', () => {
     expect(seconds()).toBeLessThanOrEqual(before + 90);
   });
 
+  it('never counts the same minute twice when two run (Practice in a book), and the second goes on when the first stops', () => {
+    aloud.now = true;
+    const book = startReadingClock('zh');
+    vi.advanceTimersByTime(60_000);
+    const practice = startReadingClock('zh');
+    vi.advanceTimersByTime(60_000);
+    practice();
+    expect(seconds()).toBeGreaterThanOrEqual(110);
+    expect(seconds()).toBeLessThanOrEqual(121);
+    // The screen changes while Practice is open: the next screen's clock starts first, then Practice closes.
+    const later = startReadingClock('zh');
+    vi.advanceTimersByTime(10_000);
+    book();
+    vi.advanceTimersByTime(60_000);
+    later();
+    expect(seconds()).toBeGreaterThanOrEqual(180);
+    expect(seconds()).toBeLessThanOrEqual(196);
+  });
+
   it('says the goal was reached in the same words wherever it counts', () => {
     expect(goalMessage(1, 10)).toBe('Daily goal reached: 10 minutes. Your streak has started.');
     expect(goalMessage(4, 20)).toBe('Daily goal reached: 20 minutes. That is 4 days in a row.');

@@ -2696,7 +2696,7 @@
  "A day’s free allowance covers about {n} of these paragraphs. What is done is kept, and you can go on the next day.": "Бесплатного дневного лимита хватает примерно на {n} таких абзацев. Готовое сохранится, а на следующий день можно продолжить.",
  "Cards": "Карточки",
  "Choose words with the arrow keys": "Выбирать слова клавишами со стрелками",
- "Fill the gap": "Заполнить пропуск",
+ "Fill the gap": "Пропуски",
  "It covers this language only. Your reading streak is kept by signing in.": "Копия охватывает только этот язык. Серия дней чтения сохраняется, если войти в аккаунт.",
  "Its saved translations are deleted too.": "Сохранённые переводы тоже будут удалены.",
  "Not quite. It’s {word}.": "Не совсем. Верно: {word}.",
@@ -2713,5 +2713,37 @@
   "other": "{n} на повтор"
  },
  "LinguPengu is for reading real books in {language}.": "LinguPengu — для чтения настоящих книг на изучаемом языке ({language}).",
- "After that, files that are new are added by themselves whenever you open the app with a connection.": "После этого новые файлы добавляются сами, когда вы открываете приложение с подключением к интернету."
+ "After that, files that are new are added by themselves whenever you open the app with a connection.": "После этого новые файлы добавляются сами, когда вы открываете приложение с подключением к интернету.",
+ "Listen [practice]": "На слух",
+ "Write [practice]": "Письмо",
+ "What does it mean?": "Что это значит?",
+ "Play again": "Прослушать ещё раз",
+ "Show me": "Показать",
+ "Write the word here, stroke by stroke.": "Напишите слово здесь, черта за чертой.",
+ "You will see this one again.": "Это слово появится ещё раз.",
+ "Write it": "Написать",
+ "Practice the first {n} words of this list, small grammar words left out": "Повторить первые {n} слов списка, кроме служебных",
+ "Keep going as I read": "Продолжать, пока я читаю",
+ "As you read on, LinguPengu saves the next chapters by itself whenever it has a connection.": "По мере чтения LinguPengu сам сохраняет следующие главы, когда есть подключение.",
+ "Paused: it would use Claude now, which is paid for by use. To allow that, turn this off and on again.": "Приостановлено: сейчас использовался бы Claude, а он оплачивается по расходу. Чтобы разрешить, выключите и снова включите.",
+ "Before you read a chapter, open Words in the chapter list and tap Practice. You learn its new words as cards, in their sentences, by ear, or by writing them stroke by stroke.": "Перед чтением главы откройте «Слова» в списке глав и нажмите «Тренировка». Новые слова можно учить по карточкам, в предложениях, на слух или прописывая их черта за чертой.",
+ "Before you read a chapter, open Words in the chapter list and tap Practice. You learn its new words as cards, in their sentences or by ear.": "Перед чтением главы откройте «Слова» в списке глав и нажмите «Тренировка». Новые слова можно учить по карточкам, в предложениях или на слух.",
+ "Save the {n} missed words to flashcards": {
+  "one": "Сохранить {n} слово с ошибкой в карточки",
+  "few": "Сохранить {n} слова с ошибками в карточки",
+  "many": "Сохранить {n} слов с ошибками в карточки",
+  "other": "Сохранить {n} слова с ошибками в карточки"
+ },
+ "Next {n} words": {
+  "one": "Ещё {n} слово",
+  "few": "Ещё {n} слова",
+  "many": "Ещё {n} слов",
+  "other": "Ещё {n} слова"
+ },
+ "{n} words were left out: their strokes need the internet.": {
+  "one": "Пропущено {n} слово: для его черт нужен интернет.",
+  "few": "Пропущено {n} слова: для их черт нужен интернет.",
+  "many": "Пропущено {n} слов: для их черт нужен интернет.",
+  "other": "Пропущено {n} слова: для их черт нужен интернет."
+ }
 }

@@ -43,11 +43,12 @@ beforeAll(() => stubBrowser());
 beforeEach(() => { localStorage.clear(); });
 afterEach(() => { ($('.prc-close') as HTMLElement | null)?.click(); document.body.innerHTML = ''; });
 
-describe('the two ways to practice', () => {
+describe('the ways to practice', () => {
   it('opens on cards, switches, and opens next time on the one used last', async () => {
     const { ctx } = await makeCtx();
     openPractice(ctx, WORDS, 'Today');
-    expect($$('.prc-modes button').map((b) => [b.textContent, b.getAttribute('aria-pressed')])).toEqual([['Cards', 'true'], ['Fill the gap', 'false']]);
+    // Listen is not offered where nothing can speak (jsdom), and Write is there for Chinese (practice-listen-write.test.ts).
+    expect($$('.prc-modes button').filter((b) => !b.hidden).map((b) => [b.textContent, b.getAttribute('aria-pressed')])).toEqual([['Cards', 'true'], ['Fill the gap', 'false'], ['Write', 'false']]);
     expect($('.prc-show')).not.toBeNull();
     pick('Fill the gap').click();
     await vi.waitFor(() => expect($('.prc-q')).not.toBeNull());
@@ -66,12 +67,12 @@ describe('the two ways to practice', () => {
     expect(localStorage.getItem('dushu.practice.mode')).toBe('cards');
   });
 
-  it('offers no switch, and opens on cards, when fewer than four words have a sentence with the word in it', async () => {
+  it('does not offer it, and opens on cards, when fewer than four words have a sentence with the word in it', async () => {
     const { ctx } = await makeCtx();
     localStorage.setItem('dushu.practice.mode', 'gap');
     openPractice(ctx, [...WORDS.slice(0, 3), row('书', 'shu1', 'book'), row('水', 'shui3', 'water', '天很蓝。')], 'Today');
     await tick(20);
-    expect($('.prc-modes')!.hidden).toBe(true);
+    expect(pick('Fill the gap').hidden).toBe(true);
     expect($('.prc-show')).not.toBeNull();
     // The choice is kept for a run that can use it.
     expect(localStorage.getItem('dushu.practice.mode')).toBe('gap');
@@ -216,10 +217,10 @@ describe('the window', () => {
     const inside = () => $('.prc-card')!.contains(document.activeElement);
     const label = () => document.activeElement!.getAttribute('aria-label') ?? document.activeElement!.textContent;
     expect(label()).toBe('Show');
-    const round = Array.from({ length: 4 }, () => { expect(press('Tab').defaultPrevented).toBe(true); return label(); });
-    expect(round).toEqual(['Close practice', 'Cards', 'Fill the gap', 'Show']);
+    const round = Array.from({ length: 5 }, () => { expect(press('Tab').defaultPrevented).toBe(true); return label(); });
+    expect(round).toEqual(['Close practice', 'Cards', 'Fill the gap', 'Write', 'Show']);
     press('Tab', { shiftKey: true });
-    expect(label()).toBe('Fill the gap');
+    expect(label()).toBe('Write');
     (document.activeElement as HTMLElement).blur();
     press('Tab');
     expect(label()).toBe('Close practice');
@@ -230,7 +231,7 @@ describe('the window', () => {
     expect(document.activeElement).toBe(choices()[0]);
     $('.prc-q')!.focus();
     press('Tab', { shiftKey: true });
-    expect(label()).toBe('Fill the gap');
+    expect(label()).toBe('Write');
     press('1');
     for (let i = 0; i < 9; i++) { press('Tab'); expect(inside()).toBe(true); }
   });

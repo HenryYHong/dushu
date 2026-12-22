@@ -6,6 +6,7 @@
 // names the set of rules its forms follow. A word on the page is folded, cut at every point, and each rule that adds what
 // follows the cut names a key to try (what precedes the cut plus what the rule removed). Spanish has 600,000 forms; this
 // keeps them in 0.15 MB and a few thousand short arrays.
+import { fetchDataBytes } from '../../core/dataFetch';
 import type { Token } from '../../types';
 import type { LangEngine, LangId, Sense, WordEntry, WordLookup } from '../types';
 import { CONTEXT_MARGIN, type ContextChoice, type ContextQuery, type ContextReading, type ContextRule, type ContextWord } from './context';
@@ -242,15 +243,6 @@ async function gunzip(bytes: Uint8Array): Promise<string> {
   }
   const { gunzipSync, strFromU8 } = await import('fflate');
   return strFromU8(gunzipSync(bytes));
-}
-
-async function fetchBytes(url: string): Promise<Uint8Array> {
-  const res = await fetch(url);
-  if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
-  const bytes = new Uint8Array(await res.arrayBuffer());
-  // A dev server answers a missing file with index.html.
-  if (bytes[0] === 0x3c && /^\s*<(!doctype|html)/i.test(new TextDecoder().decode(bytes.slice(0, 64)))) throw new Error(`${url}: not a data file`);
-  return bytes;
 }
 
 let channel: MessageChannel | null = null;
@@ -2847,7 +2839,7 @@ export function stressIndex(written: string): number {
 /** Loads the data of a spaced language and returns its engine. Each language module calls this with its rules. */
 export async function loadSpacedEngine(lang: SpacedLang, baseUrl: string, opts?: LoadOpts): Promise<LangEngine> {
   const base = baseUrl.endsWith('/') ? baseUrl : baseUrl + '/';
-  const get = opts?.fetchBytes ?? ((name: string) => fetchBytes(base + name));
+  const get = opts?.fetchBytes ?? ((name: string) => fetchDataBytes(base + name));
   let done = 0;
   const report = (to: number): void => {
     const v = Math.min(100, Math.round(to));

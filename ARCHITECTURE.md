@@ -723,8 +723,9 @@ settings.sandhi is on (the caller decides).
   marked as fallible AI and never substituted for dictionary entries.
 - **Out of reach.** On Wi-Fi with no internet `navigator.onLine` stays true and requests hang. `core/cloud.ts` `cloudReachable()` asks
   the sync server's root and waits 4 s (longer on a line whose last answer was slow); the question itself runs on for 15 s, so a late
-  answer still counts. It remembers yes for 2 minutes and no for 30 s, and asks anew when the browser comes online or on Try again;
-  while it is down Claude and `account` are unavailable at once. Every request has a limit (`core/timeLimit.ts`): `timeLimit` for the
+  answer still counts. It remembers yes for 2 minutes and no for 30 s, and asks anew when the browser comes online or on Try again.
+  A translation with nothing heard for 6 s asks whatever is remembered (`whileAnswering`), and ends when that gets no answer.
+  While the server is down Claude and `account` are unavailable at once. Every request has a limit (`core/timeLimit.ts`): `timeLimit` for the
   whole of it, `quietLimit` for silence (Claude 45 s, a book download 60 s). Neither uses AbortSignal.any, whose timeout Safari's engine
   can lose, and a request stopped by its limit rejects there as AbortError, so whether the reader stopped it is read from the reader's
   own signal, never from the error's name. A data file that has not started to come after 5 s is read from the stored copy
@@ -739,6 +740,11 @@ settings.sandhi is on (the caller decides).
   background. With no answer, or a busy service, it waits (5, 30, then 60 s, about eight minutes in all; at once when the device is back
   online or the page is on screen again) and asks for the same group again. It stops, keeping what is done, when the day's allowance
   runs out, on signing out, or when three groups in a row are refused. Each sentence is checked against its own answer.
+  With **Keep going as I read** on for a book (`ui/library/keepAhead.ts`, `dushu.ahead.v1`, `dushu.<lang>.ahead.v1`) the app runs the same
+  job by itself: 15 s after it opens, when it comes back to the front or online, and at another chapter. It shows no toast, uses Claude
+  only for a reader who saw Claude named when turning it on (Save pressed while it is paused is leave for those chapters only), and rests
+  until a minute past midnight UTC once the day is used up, ten minutes after a failure or a job that kept nothing, and an hour after
+  Stop. A Web Lock keeps two tabs from doing the same work.
 - `pickTranslator` with `auto`: Claude (skipped under Local only) → evaluated local Qwen3.5 9B → Qwen through the account (signed in, not
   Local only) → ready Chrome → smaller local model → Chrome download → gloss. Claude through the Mac comes first when it is ready and Local only is off. (MyMemory sends text to a third party, so auto never picks it; the user opts in.)
   The Translator API's availability values are available/downloadable/downloading/unavailable; chrome.ts maps them to
@@ -1752,6 +1758,8 @@ and `onBack?: () => void` (shows a Back button). The vocab screen needs none of 
   runs in slices of 6,000 characters with a pause between them (about 0.15 s for a 40,000-character chapter). The end of a chapter links
   to it: a "Words in this chapter" button in Scroll; in Pages a quiet button on the blank page after an odd chapter, "Words in this chapter"
   in the right page's footer when the chapter fills its spread, and "Words" beside the way on in one-page mode (`onChapterWords`).
+  **Practice** drills the first 20 of the words listed (New and Most often: the ones that help most), small grammar words left out
+  (`lang/grammarWords.ts`), in the practice run of §5.5, so a chapter's words can be met before it is read. It lies over the drawer, which leaves it the keys.
 - Dialogs: the chapter drawer is a modal `role=dialog` (focus goes to the current chapter, Tab stays inside, Esc and close return focus to the opener;
   its list is windowed, so 2,000 chapters draw about 30 rows); the Aa and pinyin menus are labeled dialogs that take focus and give it back. Under
   640 px (a phone) they are bottom sheets (grabber, Done, at most 60% of the height, so the top of the page stays in view); on an iPad or a
@@ -1929,6 +1937,15 @@ Empty state explains what the app does in two sentences.
   (`ui/vocab/gap.ts`, pure): the reader's own sentence with the word left out, its meaning as the hint, and four choices from the
   reader's own words, alike in length and kind; a wrong one comes back at the end of the run. A row's context holds the word's place in
   its sentence (`at`), so the right one of two is marked. Synced through the Mac (§4.11).
+  **Listen** (`listen.ts`, pure) says the word and asks for its meaning among four; never one that sounds the same (他, 她) or means the
+  same, and never a single character with two readings, which a voice may read either way. Hidden without speech synthesis; without a
+  voice for the language it says which to install. **Write** (`write.ts`, Chinese) gives the reading and meaning and the word is written
+  on a square, a character at a time, checked by hanzi-writer's quiz against the stroke files the word card uses, so what was saved for
+  offline use (HSK and the characters of the reader's books) can be written on a plane; a word whose strokes are slow to come is put off,
+  and after two in a row with none ready it says that it needs the internet. A stroke missed three times is shown; that or
+  Show me brings the word back. A word whose strokes cannot be loaded is passed over. The word card's Stroke order has Write it, over the
+  gray outline. `offerModes` shows only the ways this run's words allow. At the end the missed words can be saved to the flashcards at
+  once, and a chapter's Practice (the reader's Words tab) goes on with the next 20.
 - Review can take back its last answer (Undo, U: `store.undoReview` puts the old schedule back and deletes the log entry, unless the word
   changed since) and drop a word (I know this word, K: known, and its flashcard removed). The bar is drawn from the right answers still
   needed, with "{n} to see again" beside it; at the end the focus goes to the summary's title.
@@ -2376,7 +2393,7 @@ exists.
   asked when it holds 90% of everything but the books' strokes), and not under Save-Data. Offline, a sentence
   shows its saved translation, or its paragraph's, and with none says so and shows word by word; Find a book says it needs the
   internet. Under the row, `readiness()` lists what a trip needs and how to get what is missing: books, a voice of this device,
-  translations, storage the browser keeps. The screen stays on while saving (`core/keepAwake.ts`). `qa-out/offline.mjs` and
+  translations (with a button that opens Save translations for the book read last), storage the browser keeps. The screen stays on while saving (`core/keepAwake.ts`). `qa-out/offline.mjs` and
   `qa-out/offline-update.mjs` check it on the built app.
 - **Offline.** Each language's data and classics live in a cache of their own (`sw.js`, `dushu-lang-<id>-<version>`), named by their
   contents (`vite.config.ts` `__LANG_VERSIONS__`): handed over on the first visit (stored the first time the language opens

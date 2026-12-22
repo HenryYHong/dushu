@@ -2356,5 +2356,28 @@
   "other": "もう一度{n}"
  },
  "LinguPengu is for reading real books in {language}.": "LinguPenguは、{language}の本物の本を読むためのアプリです。",
- "After that, files that are new are added by themselves whenever you open the app with a connection.": "その後は、インターネットにつながった状態でアプリを開くと、新しいファイルが自動で追加されます。"
+ "After that, files that are new are added by themselves whenever you open the app with a connection.": "その後は、インターネットにつながった状態でアプリを開くと、新しいファイルが自動で追加されます。",
+ "Listen [practice]": "聞く",
+ "Write [practice]": "書く",
+ "What does it mean?": "どういう意味ですか？",
+ "Play again": "もう一度聞く",
+ "Show me": "お手本を見る",
+ "Write the word here, stroke by stroke.": "ここに一画ずつ書いてください。",
+ "You will see this one again.": "この単語はもう一度出てきます。",
+ "Write it": "書いてみる",
+ "Practice the first {n} words of this list, small grammar words left out": "このリストの最初の{n}語を練習する（助詞などの文法語は除く）",
+ "Keep going as I read": "読み進めながら続ける",
+ "As you read on, LinguPengu saves the next chapters by itself whenever it has a connection.": "読み進めると、接続があるときに次の章が自動で保存されます。",
+ "Paused: it would use Claude now, which is paid for by use. To allow that, turn this off and on again.": "一時停止中：今は従量課金の Claude を使うことになります。許可するには、いったんオフにしてからもう一度オンにしてください。",
+ "Before you read a chapter, open Words in the chapter list and tap Practice. You learn its new words as cards, in their sentences, by ear, or by writing them stroke by stroke.": "章を読む前に、目次で「単語」を開いて「練習」をタップすると、その章の新しい単語をカード、例文、聞き取り、書き取りで覚えられます。",
+ "Before you read a chapter, open Words in the chapter list and tap Practice. You learn its new words as cards, in their sentences or by ear.": "章を読む前に、目次で「単語」を開いて「練習」をタップすると、その章の新しい単語をカード、例文、聞き取りで覚えられます。",
+ "Save the {n} missed words to flashcards": {
+  "other": "間違えた{n}語をフラッシュカードに保存"
+ },
+ "Next {n} words": {
+  "other": "次の{n}語"
+ },
+ "{n} words were left out: their strokes need the internet.": {
+  "other": "{n}語は筆順の読み込みにインターネットが必要なため、省きました。"
+ }
 }

@@ -97,6 +97,9 @@ async function run<T>(mode: IDBTransactionMode, work: (table: IDBObjectStore) =>
   });
 }
 
+/** Whether this browser keeps translations at all. */
+export const keepsTranslations = async (): Promise<boolean> => !!await open();
+
 /** The translation kept for a key, or null (none, or the browser would not say). */
 export async function savedTranslation(key: string): Promise<SavedTranslation | null> {
   const at = (k: string) => run<SavedTranslation | undefined>('readonly', (t) => t.get(k) as IDBRequest<SavedTranslation | undefined>, undefined).then((v) => v ?? null, () => null);
@@ -125,9 +128,11 @@ export async function savedAmong(keys: readonly string[]): Promise<Set<string>> 
   return found;
 }
 
-/** Keeps translations. Rejects when the browser is out of room, so translating ahead can stop and say so. */
+/** Keeps translations. Rejects when the browser is out of room, or keeps none (any longer), so translating ahead can stop and say so. */
 export async function saveTranslations(rows: readonly SavedTranslation[]): Promise<void> {
-  if (rows.length) await run<void>('readwrite', (t) => { for (const r of rows) t.put(r); }, undefined);
+  if (!rows.length) return;
+  const last = await run<IDBValidKey | null>('readwrite', (t) => rows.map((r) => t.put(r))[rows.length - 1] as IDBRequest<IDBValidKey | null>, null);
+  if (last === null) throw new Error('The browser could not keep the translation.');
 }
 
 /** How many translations are kept of a library's texts, and in how many of its books. */

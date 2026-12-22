@@ -57,6 +57,7 @@ const HOW_TO = () => [
   tt('Tap a word for its pinyin, meaning and characters. Tap it twice for the whole sentence and its translation. With a mouse you can also drag across a sentence.'),
   tt('Star a word to study it later. Mark a word as known and its pinyin goes away.'),
   tt('Open Review once a day. It brings back the words you starred or looked up, with longer gaps as you remember them.'),
+  tt('Before you read a chapter, open Words in the chapter list and tap Practice. You learn its new words as cards, in their sentences, by ear, or by writing them stroke by stroke.'),
 ];
 
 const link = (href: string, text: string) => h('a', { href, target: '_blank', rel: 'noopener' }, text);
@@ -236,6 +237,7 @@ function buildOtherPage(meta: DataMeta | null, loading: boolean): HTMLElement {
       ? tt('Star a word to study it later. Mark a word as known and its {aid} go away.', { aid: aidWord() })
       : tt('Star a word to study it later. Mark a word as known and its {aid} goes away.', { aid: aidWord() }),
     tt('Open Review once a day. It brings back the words you starred or looked up, with longer gaps as you remember them.'),
+    tt('Before you read a chapter, open Words in the chapter list and tap Practice. You learn its new words as cards, in their sentences or by ear.'),
   ];
   // The level scheme's own words, then how to mark a level: two whole sentences.
   const levels = `${tt(L.levels.about)} ${levelScheme() === 'JLPT' ? tt('Mark a whole JLPT level as known in Vocabulary.') : tt('Mark a whole level as known in Vocabulary.')}`;

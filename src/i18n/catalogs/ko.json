@@ -2362,5 +2362,28 @@
   "other": "다시 볼 카드 {n}"
  },
  "LinguPengu is for reading real books in {language}.": "LinguPengu는 {language}로 된 진짜 책을 읽는 앱이에요.",
- "After that, files that are new are added by themselves whenever you open the app with a connection.": "그다음부터는 인터넷에 연결된 상태로 앱을 열면 새 파일이 저절로 추가돼요."
+ "After that, files that are new are added by themselves whenever you open the app with a connection.": "그다음부터는 인터넷에 연결된 상태로 앱을 열면 새 파일이 저절로 추가돼요.",
+ "Listen [practice]": "듣기",
+ "Write [practice]": "쓰기",
+ "What does it mean?": "무슨 뜻일까요?",
+ "Play again": "다시 듣기",
+ "Show me": "보여 주세요",
+ "Write the word here, stroke by stroke.": "여기에 한 획씩 써 보세요.",
+ "You will see this one again.": "이 단어는 다시 나와요.",
+ "Write it": "직접 써 보기",
+ "Practice the first {n} words of this list, small grammar words left out": "이 목록의 처음 {n}개 단어 연습하기 (조사 같은 문법 단어는 제외)",
+ "Keep going as I read": "읽는 동안 계속하기",
+ "As you read on, LinguPengu saves the next chapters by itself whenever it has a connection.": "계속 읽어 나가면 인터넷에 연결될 때마다 다음 장이 저절로 저장돼요.",
+ "Paused: it would use Claude now, which is paid for by use. To allow that, turn this off and on again.": "일시 중지됨: 지금은 사용한 만큼 요금이 나가는 Claude를 쓰게 돼요. 허용하려면 껐다가 다시 켜 주세요.",
+ "Before you read a chapter, open Words in the chapter list and tap Practice. You learn its new words as cards, in their sentences, by ear, or by writing them stroke by stroke.": "장을 읽기 전에 목차에서 단어를 열고 연습을 누르세요. 새 단어를 카드로, 문장 속에서, 듣기로, 또는 한 획씩 쓰면서 익힐 수 있어요.",
+ "Before you read a chapter, open Words in the chapter list and tap Practice. You learn its new words as cards, in their sentences or by ear.": "장을 읽기 전에 목차에서 단어를 열고 연습을 누르세요. 새 단어를 카드로, 문장 속에서, 또는 듣기로 익힐 수 있어요.",
+ "Save the {n} missed words to flashcards": {
+  "other": "틀린 단어 {n}개를 플래시카드에 저장"
+ },
+ "Next {n} words": {
+  "other": "다음 단어 {n}개"
+ },
+ "{n} words were left out: their strokes need the internet.": {
+  "other": "단어 {n}개는 획순을 받으려면 인터넷이 필요해서 뺐어요."
+ }
 }

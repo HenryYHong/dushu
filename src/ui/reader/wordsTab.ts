@@ -1,8 +1,9 @@
 // The chapter drawer's Words tab: the words of a chapter you do not know yet, the most frequent first, with how much of the
 // chapter you already know. Each row opens the word card (with the sentence the word first occurs in); its star saves the
 // word to the flashcards and its check marks it known. Rows stay put when a word is saved or marked known, so a slip is
-// one tap to undo; the list is sorted again when the filter changes. ARCHITECTURE.md 5.3.
-import type { AppContext, BookMeta } from '../../types';
+// one tap to undo; the list is sorted again when the filter changes. Practice drills the first of the words listed, so a chapter's
+// new words can be met before it is read. ARCHITECTURE.md 5.3.
+import type { AppContext, BookMeta, VocabItem } from '../../types';
 import { wordShare, type ChapterWord, type ChapterWords } from '../../core/chapterWords';
 import { formatSyllable } from '../../core/pinyin';
 import { h } from '../dom';
@@ -13,7 +14,10 @@ import { activeEngine, lang } from '../../lang/active';
 import { levelLabel, levelScheme } from '../../lang/labels';
 import { langVocabItem, safeLookup, shortGlossOf } from '../../lang/words';
 import { foldSearch } from '../vocab/model';
-import type { WordLookup } from '../../lang/types';
+import { openPractice } from '../vocab/practice';
+import { PRACTICE_SIZE, practiceRow } from '../review/learning';
+import type { LangEngine, WordEntry, WordLookup } from '../../lang/types';
+import { isGrammarWord } from '../../lang/grammarWords';
 import { tt, ttn, uiLocale } from '../../i18n';
 
 /** What the Words tab needs from the reader. */
@@ -48,6 +52,9 @@ type Order = 'often' | 'first';
 /** A share as the app's language writes it: 75% in English, 75 % in French. */
 const percent = (pct: number) => new Intl.NumberFormat(uiLocale(), { style: 'percent' }).format(pct / 100);
 
+/** Words gone through in Practice since the app opened, by book and chapter: the next run goes on from there. */
+const practiced = new Map<string, Set<string>>();
+
 export function createWordsTab(ctx: AppContext, book: BookMeta, src: TocWords, opts: { text(s: string): string; rowH: number; chapterTitle(i: number): string }): WordsTab {
   const store = ctx.store;
   const text = opts.text;
@@ -63,13 +70,26 @@ export function createWordsTab(ctx: AppContext, book: BookMeta, src: TocWords, o
   const isKnown = (w: ChapterWord) => store.known.has(w.key) || store.known.has(w.word);
   const isSaved = (w: ChapterWord) => store.vocab.has(w.key) || store.vocab.has(w.word);
   const engine = activeEngine();
-  /** Another language: each word's lookup once (its meaning, reading and level), read in the sentence it first comes up in,
-   * as the word card reads it there (Japanese は is the particle there, not 歯 "tooth"). */
+  /** Another language: each word's lookup once (its meaning, reading and level), read in the sentence it first comes up in and as
+   * it is written there, as the word card reads it (Japanese は is the particle there, not 歯 "tooth"; Spanish podría is "can", though
+   * poder alone is first "power"). */
   const lookups = new Map<string, WordLookup>();
   const lookupOf = (w: ChapterWord) => {
     let lu = lookups.get(w.key);
-    if (!lu && engine) { lu = safeLookup(engine, w.word, undefined, w.sentence); lookups.set(w.key, lu); }
+    if (!lu && engine) {
+      if (w.surface) lu = safeLookup(engine, w.surface, undefined, w.sentence);
+      if (!lu?.entries.length || lu.key !== w.key) lu = safeLookup(engine, w.word, undefined, w.sentence);
+      if (lu.phrase && lu.phrase !== w.key) lu = byItself(engine, w, lu);
+      lookups.set(w.key, lu);
+    }
     return lu;
+  };
+  /** The word where it is met inside a fixed phrase: the list has the word (jour), so its meaning is not the phrase's ("daily", tous les
+   * jours). The word's own entry goes first. */
+  const byItself = (e: LangEngine, w: ChapterWord, lu: WordLookup): WordLookup => {
+    const own = lu.entries.length > 1 ? lu.entries.slice(1) : safeLookup(e, w.surface ?? w.word).entries;
+    const isKey = (x: WordEntry) => Number(e.normalize(x.head) === w.key);
+    return { ...lu, phrase: undefined, entries: [...own].sort((a, b) => isKey(b) - isKey(a)) };
   };
   const pinyinOf = (w: ChapterWord) => {
     if (engine) {
@@ -94,6 +114,7 @@ export function createWordsTab(ctx: AppContext, book: BookMeta, src: TocWords, o
   const prevBtn = h('button.icon-btn.rd-words-step', { type: 'button', 'aria-label': tt('Previous chapter'), title: tt('Previous chapter'), onclick: () => step(-1) }, icon('chevronLeft')) as HTMLButtonElement;
   const nextBtn = h('button.icon-btn.rd-words-step', { type: 'button', 'aria-label': tt('Next chapter'), title: tt('Next chapter'), onclick: () => step(1) }, icon('chevronRight')) as HTMLButtonElement;
   const share = h('div.rd-words-share', { 'aria-live': 'polite' });
+  const practiceBtn = h('button.btn.btn-sm.rd-words-practice', { type: 'button', hidden: true, title: tt('Practice the first {n} words of this list, small grammar words left out', { n: PRACTICE_SIZE }), onclick: practice }, icon('cards'), tt('Practice'));
   const filter = h('input.input.rd-toc-filter.rd-words-filter', { type: 'search', placeholder: tt('Filter words'), 'aria-label': tt('Filter words') }) as HTMLInputElement;
   const chip = (label: string, on: () => boolean, set: () => void, title: string) => {
     const b = h('button.rd-words-chip', { type: 'button', title, onclick: () => { set(); syncChips(); paint(); } }, label) as HTMLButtonElement;
@@ -108,7 +129,7 @@ export function createWordsTab(ctx: AppContext, book: BookMeta, src: TocWords, o
   function syncChips(): void { for (const c of chips) c.b.setAttribute('aria-pressed', String(c.on())); }
   const head = h('div.rd-words-head', null,
     h('div.rd-words-nav', null, prevBtn, chapterName, nextBtn),
-    share,
+    h('div.rd-words-top', null, share, practiceBtn),
     filter,
     h('div.rd-words-chips', null,
       h('div.rd-words-group', { role: 'group', 'aria-label': tt('Show') }, chips[0].b, chips[1].b),
@@ -163,22 +184,71 @@ export function createWordsTab(ctx: AppContext, book: BookMeta, src: TocWords, o
   }
   tab.window = windowed(list, row, () => tab.rove);
 
-  async function toggleSave(w: ChapterWord): Promise<void> {
+  /** The words of this chapter that Practice has gone through. */
+  function through(): Set<string> {
+    const key = `${book.id}|${index}`;
+    let s = practiced.get(key);
+    if (!s) practiced.set(key, s = new Set());
+    return s;
+  }
+
+  /** The word as it is saved to the flashcards, with the sentence it first comes up in. Null until the dictionary is there. */
+  function itemOf(w: ChapterWord): VocabItem | null {
     const dict = ctx.dictSync();
-    if (!dict) return;
+    if (!dict) return null;
+    const lu = engine ? lookupOf(w) : undefined;
+    if (lu) {
+      const item = langVocabItem({ ...lu, key: w.key }, { context: { sentence: w.sentence, bookId: book.id, bookTitle: book.title, chapter: index } });
+      // A phrase with the capitals of the page: zum Beispiel, which the dictionary keeps in small letters.
+      if (item.simp.toLowerCase() === w.word.toLowerCase()) item.simp = item.trad = w.word;
+      return item;
+    }
+    return vocabItemFor(dict, {
+      word: text(w.word), syllables: w.pinyin, around: { prev: text(w.prev), next: text(w.next) },
+      context: { sentence: text(w.sentence), bookId: book.id, bookTitle: book.title, chapter: index },
+    });
+  }
+
+  /**
+   * The words a run takes: the first listed that have a meaning, and not the small words of grammar, which are the most frequent of
+   * all. With a word looked for, or little else in the list, those count too. Words gone through since the app opened are not
+   * taken again until the list is through.
+   */
+  function toPractice(): VocabItem[] {
+    const pick = (grammar: boolean): VocabItem[] => {
+      const out: VocabItem[] = [];
+      for (const w of shown) {
+        if (out.length === PRACTICE_SIZE) break;
+        if (!grammar && isGrammarWord(w.key, engine ? lookupOf(w) : undefined)) continue;
+        const v = itemOf(w);
+        if (v?.gloss && !through().has(v.id)) out.push(v);
+      }
+      return out;
+    };
+    if (filter.value.trim()) return pick(true);
+    const plain = pick(false);
+    return plain.length >= 4 || through().size ? plain : pick(true);
+  }
+  function practice(): void {
+    let items = toPractice();
+    if (!items.length && through().size) {
+      through().clear();
+      items = toPractice();
+    }
+    if (!items.length) return;
+    openPractice(ctx, items.map(practiceRow), text(opts.chapterTitle(index)), (done) => {
+      for (const r of done) through().add(r.id);
+      return toPractice().map(practiceRow);
+    });
+  }
+
+  async function toggleSave(w: ChapterWord): Promise<void> {
     const word = text(w.word);
     try {
       const existing = (await store.vocab.get(w.key)) ?? (await store.vocab.get(word));
       if (existing) { await store.vocab.remove(existing.id); return; }
-      const lu = engine ? lookupOf(w) : undefined;
-      if (lu) {
-        await store.vocab.put(langVocabItem({ ...lu, key: w.key }, { context: { sentence: w.sentence, bookId: book.id, bookTitle: book.title, chapter: index } }));
-        return;
-      }
-      await store.vocab.put(vocabItemFor(dict, {
-        word, syllables: w.pinyin, around: { prev: text(w.prev), next: text(w.next) },
-        context: { sentence: text(w.sentence), bookId: book.id, bookTitle: book.title, chapter: index },
-      }));
+      const item = itemOf(w);
+      if (item) await store.vocab.put(item);
     } catch (e) { ctx.toast(tt('Could not save {word}: {error}', { word, error: String(e) })); }
   }
 
@@ -225,7 +295,7 @@ export function createWordsTab(ctx: AppContext, book: BookMeta, src: TocWords, o
   function paint(): void {
     summary();
     list.querySelector('.rd-toc-none')?.remove();
-    if (!data) { tab.window.set(0, opts.rowH); return; }
+    if (!data) { tab.window.set(0, opts.rowH); practiceBtn.hidden = true; return; }
     const raw = filter.value.trim();
     const q = raw.toLowerCase();
     // Case and accents do not count (German nouns are capitalized, and a phone types "tambien" for también); the pinyin with
@@ -245,6 +315,7 @@ export function createWordsTab(ctx: AppContext, book: BookMeta, src: TocWords, o
     shown.sort(order === 'often' ? (a, b) => b.count - a.count || a.first - b.first : (a, b) => a.first - b.first);
     tab.rove = Math.max(0, Math.min(tab.rove, shown.length - 1));
     tab.window.set(shown.length, opts.rowH);
+    practiceBtn.hidden = !shown.length;
     if (!shown.length) {
       list.appendChild(h('div.rd-toc-none', null, q ? tt('No words match.') : show === 'new' ? tt('You know every word in this chapter.') : tt('No words in this chapter.')));
     }

@@ -48,13 +48,72 @@ describe('a connection that dies while reading', () => {
     expect(await cloudReachable()).toBe(true);
     server = (_p, init) => silence(init);
     const first = outcome(createAccountTranslator(DEFAULT_SETTINGS).translate(he));
-    await wait(45_000);
+    await wait(10_000);
     expect(first.is).toMatch(/Could not reach the sync server/);
     expect(cloudDown()).toBe(true);
     const before = asked.length;
     expect(await cloudReachable()).toBe(false);
     expect((await pickTranslator(DEFAULT_SETTINGS, null)).id).toBe('gloss');
     expect(asked.length).toBe(before);
+  });
+
+  it('gives a translation up within ten seconds of an answered question, tapped or saved ahead', async () => {
+    for (const ahead of [false, true]) {
+      resetReach();
+      server = async () => new Response('{}');
+      expect(await cloudReachable()).toBe(true);
+      server = (_p, init) => silence(init);
+      const t = createAccountTranslator(DEFAULT_SETTINGS, undefined, ahead);
+      expect(await t.availability()).toBe('yes'); // it answered a moment ago
+      asked = [];
+      const sent = t.translate(he, { signal: new AbortController().signal }).catch((e: unknown) => e);
+      const o = outcome(sent);
+      await wait(9999);
+      expect(o.is).toBe('waiting');
+      expect(asked).toEqual(['/ai/translate', '/']);
+      await wait(1);
+      expect(await sent).toMatchObject({ message: 'Could not reach the sync server. Check this device’s internet connection.', wait: 'silent' });
+      expect(cloudDown()).toBe(true);
+    }
+  });
+
+  it('waits for a model that is slow to start on a line that is there, and asks nothing more once it has answered', async () => {
+    server = (path, init) => (path === '/ai/translate' ? answerAfter(20_000, init, () => new Response('{"text":"He left."}')) : Promise.resolve(new Response('{}')));
+    const sent = outcome(createAccountTranslator(DEFAULT_SETTINGS).translate(he));
+    await wait(20_000);
+    expect(sent.is).toBe('He left.');
+    expect(asked).toEqual(['/ai/translate', '/', '/', '/']);
+    await wait(60_000);
+    expect(asked).toHaveLength(4);
+    expect(cloudDown()).toBe(false);
+  });
+
+  it('gives up on a line that dies while the model is thinking, or with half an answer sent', async () => {
+    let alive = true;
+    for (const begun of [false, true]) {
+      alive = true;
+      resetReach();
+      server = async (path, init) => (!alive ? silence(init) : path === '/' ? new Response('{}') : begun ? inPieces([[0, '{"text":']], init) : silence(init));
+      const sent = outcome(createAccountTranslator(DEFAULT_SETTINGS).translate(he));
+      await wait(10_000);
+      expect(sent.is).toBe('waiting');
+      alive = false;
+      await wait(6000);
+      expect(sent.is).toMatch(/Could not reach the sync server/);
+    }
+  });
+
+  it('asks nothing for one the reader stopped, and leaves other requests to the account their own time', async () => {
+    server = (_p, init) => silence(init);
+    const ctl = new AbortController();
+    const sent = outcome(createAccountTranslator(DEFAULT_SETTINGS).translate(he, { signal: ctl.signal }));
+    const sync = outcome(cloudFetch('/sync', { method: 'POST', signal: timeLimit(20_000) })!);
+    await wait(1000);
+    ctl.abort();
+    await wait(18_000);
+    expect(sent.is).toMatch(/^AbortError/);
+    expect(asked).toEqual(['/ai/translate', '/sync']);
+    expect(sync.is).toBe('waiting');
   });
 
   it('is not learned from a request the reader stopped', async () => {

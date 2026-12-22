@@ -12,6 +12,7 @@ import { loadTestDictionary, readDataFile } from '../helpers/data';
 import { mount as mountLibrary } from '../../src/ui/library/library';
 import { setLangForTests } from '../../src/lang/active';
 import { hasBookTranslations, saveTranslations } from '../../src/core/savedTranslations';
+import { keptAhead, setAhead } from '../../src/ui/library/keepAhead';
 
 let n = 0;
 const flush = async (ms = 30) => { await new Promise((r) => setTimeout(r, ms)); };
@@ -264,6 +265,7 @@ describe('a book card from the keyboard', () => {
       await until(() => !!document.querySelector('dialog'));
       return document.querySelector('dialog .lib-dlg-text')!.textContent!;
     };
+    setAhead(a.id, { n: 5, by: 'account' });
     expect(await ask(b.id)).toMatch(/opens where you left off\.$/);
     document.querySelector('dialog')!.dispatchEvent(new Event('cancel', { cancelable: true }));
     await until(() => !document.querySelector('dialog'));
@@ -271,6 +273,7 @@ describe('a book card from the keyboard', () => {
     [...document.querySelectorAll<HTMLButtonElement>('dialog button')].find((x) => x.textContent === 'Delete')!.click();
     await until(() => root.querySelectorAll('.lib-card').length === 1);
     await vi.waitFor(async () => expect(await hasBookTranslations(a.id)).toBe(false));
+    expect(keptAhead(a.id)).toBeUndefined();
   });
 
   it('after Rename, focus follows the redrawn card to its menu button', async () => {

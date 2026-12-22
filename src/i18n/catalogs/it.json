@@ -2579,7 +2579,7 @@
  "A day’s free allowance covers about {n} of these paragraphs. What is done is kept, and you can go on the next day.": "La quota gratuita di un giorno basta per circa {n} di questi paragrafi. Quello che è fatto resta, e puoi continuare il giorno dopo.",
  "Cards": "Schede",
  "Choose words with the arrow keys": "Scegliere le parole con i tasti freccia",
- "Fill the gap": "Completa la frase",
+ "Fill the gap": "Completa",
  "It covers this language only. Your reading streak is kept by signing in.": "Comprende solo questa lingua. La tua serie di lettura si conserva se accedi.",
  "Its saved translations are deleted too.": "Vengono eliminate anche le sue traduzioni salvate.",
  "Not quite. It’s {word}.": "Non proprio. È {word}.",
@@ -2595,5 +2595,34 @@
   "other": "{n} da rivedere"
  },
  "LinguPengu is for reading real books in {language}.": "LinguPengu serve a leggere veri libri in {language}.",
- "After that, files that are new are added by themselves whenever you open the app with a connection.": "Dopo, i file nuovi si aggiungono da soli ogni volta che apri l’app con una connessione."
+ "After that, files that are new are added by themselves whenever you open the app with a connection.": "Dopo, i file nuovi si aggiungono da soli ogni volta che apri l’app con una connessione.",
+ "Listen [practice]": "Ascolta",
+ "Write [practice]": "Scrivi",
+ "What does it mean?": "Che cosa significa?",
+ "Play again": "Ascolta di nuovo",
+ "Show me": "Mostrami",
+ "Write the word here, stroke by stroke.": "Scrivi qui la parola, tratto per tratto.",
+ "You will see this one again.": "Questa tornerà.",
+ "Write it": "Scrivilo",
+ "Practice the first {n} words of this list, small grammar words left out": "Esercitati con le prime {n} parole di questa lista, senza le piccole parole grammaticali",
+ "Keep going as I read": "Continua mentre leggo",
+ "As you read on, LinguPengu saves the next chapters by itself whenever it has a connection.": "Man mano che leggi, LinguPengu salva da solo i capitoli successivi quando c’è una connessione.",
+ "Paused: it would use Claude now, which is paid for by use. To allow that, turn this off and on again.": "In pausa: ora userebbe Claude, che si paga a consumo. Per permetterlo, disattiva e riattiva questa opzione.",
+ "Before you read a chapter, open Words in the chapter list and tap Practice. You learn its new words as cards, in their sentences, by ear, or by writing them stroke by stroke.": "Prima di leggere un capitolo, apri Parole nell’elenco dei capitoli e tocca Esercitati. Impari le parole nuove con le schede, nelle loro frasi, a orecchio o scrivendole tratto per tratto.",
+ "Before you read a chapter, open Words in the chapter list and tap Practice. You learn its new words as cards, in their sentences or by ear.": "Prima di leggere un capitolo, apri Parole nell’elenco dei capitoli e tocca Esercitati. Impari le parole nuove con le schede, nelle loro frasi o a orecchio.",
+ "Save the {n} missed words to flashcards": {
+  "one": "Salva la parola sbagliata nelle flashcard",
+  "many": "Salva le {n} parole sbagliate nelle flashcard",
+  "other": "Salva le {n} parole sbagliate nelle flashcard"
+ },
+ "Next {n} words": {
+  "one": "Parola successiva",
+  "many": "Altre {n} parole",
+  "other": "Altre {n} parole"
+ },
+ "{n} words were left out: their strokes need the internet.": {
+  "one": "Una parola è rimasta fuori: i suoi tratti richiedono internet.",
+  "many": "{n} parole sono rimaste fuori: i loro tratti richiedono internet.",
+  "other": "{n} parole sono rimaste fuori: i loro tratti richiedono internet."
+ }
 }

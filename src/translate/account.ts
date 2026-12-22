@@ -1,7 +1,7 @@
 // Sentence translation through the sync account, for anyone signed in: Qwen3 on Cloudflare Workers AI (cloud/src/worker.ts
 // aiTranslate), free and capped per day so it never leaves the free allowance. The server builds the prompt and runs the same
 // checks as the Mac's local model; the browser only sends the passage. Claude stays the owner's (claude.ts).
-import { CLOUD_EVENT, cloudFetch, cloudReachable, cloudSession } from '../core/cloud';
+import { CLOUD_EVENT, cloudFetch, cloudReachable, cloudSession, whileAnswering } from '../core/cloud';
 import { timeLimit } from '../core/timeLimit';
 import { chunkText } from './chunk';
 import type { Settings, TranslateRequest, Translator } from '../types';
@@ -16,7 +16,10 @@ const BLOCK_MS = 10 * 60_000;
 let blockedUntil = 0;
 /** When the free translations for saving ahead come back, once the server has said that today's are used up. */
 let aheadBackAt = 0;
-/** The longest one answer may take: a passage of ACCOUNT_TEXT with its correction takes about 15 s. */
+/**
+ * The longest one answer may take: a passage of ACCOUNT_TEXT with its correction takes about 15 s. A server that is no longer
+ * there is given up on much sooner (core/cloud.ts whileAnswering).
+ */
 export const ACCOUNT_TIMEOUT_MS = 45_000;
 
 /** Forget a failure (tests, and signing in or out). */
@@ -85,13 +88,17 @@ export function createAccountTranslator(settings: Pick<Settings, 'localOnly'>, s
 
   /** One passage of at most ACCOUNT_TEXT characters. */
   async function ask(req: TranslateRequest, text: string, opts?: TranslateOptions): Promise<string> {
+    const line = whileAnswering(opts?.signal);
     const sent = cloudFetch('/ai/translate', {
-      method: 'POST', signal: timeLimit(ACCOUNT_TIMEOUT_MS, opts?.signal),
+      method: 'POST', signal: timeLimit(ACCOUNT_TIMEOUT_MS, line.signal),
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ text, context: req.context, mode: req.mode, terms: req.terms, ...(from() === 'zh' ? {} : { lang: from() }),
         ...targetField(req.to, from()), ...(ahead ? { ahead: true } : {}) }),
     });
-    if (!sent) throw failure(tt('Sign in to translate sentences through your account.'), { final: true });
+    if (!sent) {
+      line.end();
+      throw failure(tt('Sign in to translate sentences through your account.'), { final: true });
+    }
     let response: Response;
     let data: { text?: string; unverified?: string; error?: string; code?: string; to?: unknown } | null;
     try {
@@ -101,6 +108,8 @@ export function createAccountTranslator(settings: Pick<Settings, 'localOnly'>, s
     } catch (e) {
       if (opts?.signal?.aborted) throw e;
       throw failure(tt('Could not reach the sync server. Check this device’s internet connection.'), { wait: 'silent' });
+    } finally {
+      line.end();
     }
     if (!response.ok) {
       const { status } = response;

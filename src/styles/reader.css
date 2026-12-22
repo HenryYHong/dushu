@@ -609,6 +609,18 @@ html.rd-lock, html.rd-lock body { overflow: hidden; overscroll-behavior: none; }
 .rd-stage[data-turn='slide'] .rd-article.rd-paged.rd-live { will-change: transform; }
 .rd-paged .rd-p { margin: 0; text-indent: 2em; }
 .rd-paged.rd-grid .rd-p, .rd-grid .rd-paged .rd-p { text-indent: var(--rd-indent); }
+/* The raised pinyin of a small text (18 px and under at the default spacing) stands above its line, and WebKit paints what stands
+   above the first line of a page at the foot of the page before it (see the zhuyin note above): a row of specks there, and tone marks
+   cut off here. Every paragraph is drawn lower by what the pinyin needs, 1 to 4 px, inside its own lines: nothing is laid out anew,
+   and a larger text stays where it is. Never so low that the stroke under a saved word leaves the last line. (pager.ts pieces) */
+.rd-paged.rd-grid .rd-p {
+  --rd-drop: calc(max(0, min(var(--rd-rt) * 0.7 - var(--rd-lh) * 0.5 + 0.705, var(--rd-lh) * 0.5 - 0.775)) * 1em);
+  top: var(--rd-drop);
+}
+/* The tint of the paragraph read aloud ends that much sooner, or it would show as a line at the top of the next page. */
+.rd-paged.rd-grid .rd-p.rd-speaking {
+  background: linear-gradient(color-mix(in srgb, var(--accent) 12%, transparent) 0 0) 0 0 / 100% calc(100% - var(--rd-drop)) no-repeat;
+}
 .rd-paged .rd-noindent, .rd-paged .rd-plain, .rd-grid .rd-paged .rd-noindent, .rd-grid .rd-paged .rd-plain { text-indent: 0; }
 /* A line of verse (verse.ts) starts flush, with no paragraph indent; one too long for the column breaks only after a comma
    (render.ts keeps each clause on one line), and its next clause hangs one character in, so it reads as the same line. */
@@ -789,7 +801,9 @@ html.rd-lock, html.rd-lock body { overflow: hidden; overscroll-behavior: none; }
 .rd-words-nav { display: flex; align-items: center; gap: 4px; margin: 0 -6px; }
 .rd-words-chapter { flex: 1; min-width: 0; text-align: center; font-family: var(--font-serif); font-size: 15.5px; font-weight: 600; letter-spacing: 0.04em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rd-words-step:disabled { opacity: 0.3; cursor: default; }
-.rd-words-share { margin-top: var(--space-2); min-height: 44px; }
+.rd-words-top { display: flex; align-items: flex-end; gap: var(--space-3); }
+.rd-words-share { flex: 1; min-width: 0; margin-top: var(--space-2); min-height: 44px; }
+.rd-words-practice { flex: none; }
 .rd-words-meter { height: 4px; border-radius: 2px; background: var(--wash-2); overflow: hidden; }
 .rd-words-meter > span { display: block; height: 100%; border-radius: 2px; background: var(--text-2); transition: width 0.25s var(--ease); }
 .rd-words-big { margin: 8px 0 0; font-size: 13.5px; color: var(--text-2); line-height: 1.4; }

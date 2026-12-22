@@ -2476,5 +2476,31 @@
   "other": "{n} kommen noch mal"
  },
  "LinguPengu is for reading real books in {language}.": "LinguPengu ist zum Lesen echter Bücher auf {language} gemacht.",
- "After that, files that are new are added by themselves whenever you open the app with a connection.": "Danach kommen neue Dateien von selbst dazu, sobald du die App mit Internetverbindung öffnest."
+ "After that, files that are new are added by themselves whenever you open the app with a connection.": "Danach kommen neue Dateien von selbst dazu, sobald du die App mit Internetverbindung öffnest.",
+ "Listen [practice]": "Hören",
+ "Write [practice]": "Schreiben",
+ "What does it mean?": "Was bedeutet das?",
+ "Play again": "Noch einmal anhören",
+ "Show me": "Zeig es mir",
+ "Write the word here, stroke by stroke.": "Schreib das Wort hier, Strich für Strich.",
+ "You will see this one again.": "Das kommt gleich noch einmal.",
+ "Write it": "Selbst schreiben",
+ "Practice the first {n} words of this list, small grammar words left out": "Die ersten {n} Wörter dieser Liste üben, ohne kleine Grammatikwörter",
+ "Keep going as I read": "Beim Lesen weitermachen",
+ "As you read on, LinguPengu saves the next chapters by itself whenever it has a connection.": "Während du weiterliest, speichert LinguPengu die nächsten Kapitel von selbst, sobald eine Verbindung da ist.",
+ "Paused: it would use Claude now, which is paid for by use. To allow that, turn this off and on again.": "Pausiert: Jetzt würde Claude verwendet, das nach Nutzung bezahlt wird. Um das zu erlauben, schalte dies aus und wieder ein.",
+ "Before you read a chapter, open Words in the chapter list and tap Practice. You learn its new words as cards, in their sentences, by ear, or by writing them stroke by stroke.": "Öffne vor dem Lesen eines Kapitels in der Kapitelliste „Wörter“ und tippe auf „Üben“. Du lernst die neuen Wörter als Karten, in ihren Sätzen, nach Gehör oder indem du sie Strich für Strich schreibst.",
+ "Before you read a chapter, open Words in the chapter list and tap Practice. You learn its new words as cards, in their sentences or by ear.": "Öffne vor dem Lesen eines Kapitels in der Kapitelliste „Wörter“ und tippe auf „Üben“. Du lernst die neuen Wörter als Karten, in ihren Sätzen oder nach Gehör.",
+ "Save the {n} missed words to flashcards": {
+  "one": "Das verpasste Wort als Karteikarte speichern",
+  "other": "Die {n} verpassten Wörter als Karteikarten speichern"
+ },
+ "Next {n} words": {
+  "one": "Nächstes Wort",
+  "other": "Nächste {n} Wörter"
+ },
+ "{n} words were left out: their strokes need the internet.": {
+  "one": "Ein Wort fehlt: Seine Striche brauchen Internet.",
+  "other": "{n} Wörter fehlen: Ihre Striche brauchen Internet."
+ }
 }

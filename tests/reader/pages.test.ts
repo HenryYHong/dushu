@@ -31,6 +31,8 @@ import { makeCtx, stubBrowser, tick } from './helpers';
 
 const PAGE_W = 800;
 const BLOCKS_PER_PAGE = 3;
+/** As WebKit does with a paragraph drawn a little lower than its lines: the last one of each page also reports a sliver on the next. */
+let slivers = false;
 
 beforeAll(() => {
   stubBrowser();
@@ -50,7 +52,9 @@ beforeAll(() => {
   Element.prototype.getClientRects = function () {
     const el = this as Element;
     if (el.matches?.('[data-b]') && el.closest('.rd-article.rd-paged')) {
-      return [new DOMRect(pageOf(el) * PAGE_W + 10, 100, 600, 40)] as unknown as DOMRectList;
+      const own = new DOMRect(pageOf(el) * PAGE_W + 10, 100, 600, 40);
+      const last = slivers && Number((el as HTMLElement).dataset.b) % BLOCKS_PER_PAGE === BLOCKS_PER_PAGE - 1;
+      return (last ? [own, new DOMRect(own.x + PAGE_W, 0, 600, 1.6)] : [own]) as unknown as DOMRectList;
     }
     return [] as unknown as DOMRectList;
   };
@@ -119,6 +123,17 @@ function countTurns() {
 const turnEnded = () => vi.waitFor(() => expect(stage().turn).toBeUndefined(), { timeout: 3000, interval: 5 });
 
 describe('pages layout', () => {
+  it('does not take the sliver of a paragraph drawn lower for its pinyin for a piece of it on the next page', async () => {
+    slivers = true;
+    try {
+      const { ctx } = await setup();
+      const book = await ctx.store.books.add({ title: '六段', author: 'T', format: 'paste', script: 'simplified', assets: new Map(),
+        chapters: [{ title: '第一章', blocks: Array.from({ length: 5 }, (_, i) => para(i)) }] }); // 6 blocks: exactly 2 pages
+      await open(ctx, book.id);
+      expect(stage().pages).toBe('2');
+    } finally { slivers = false; }
+  });
+
   it('opens in Pages when selected and lays the chapter out in pages', async () => {
     const { ctx, meta } = await setup();
     await open(ctx, meta.id);

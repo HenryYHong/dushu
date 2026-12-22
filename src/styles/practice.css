@@ -1,7 +1,8 @@
-/* The practice run (ui/vocab/practice.ts), opened from Vocabulary and from Review: a sheet of its own, so it is there from either. */
+/* The practice run (ui/vocab/practice.ts), opened from Vocabulary, from Review and from a book's Words tab: a sheet of its own, so
+   it is there from each, over the chapter drawer (reader.css .rd-toc-root). */
 /* ---------- Practice ---------- */
 .prc-overlay {
-  position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center;
+  position: fixed; inset: 0; z-index: 72; display: flex; align-items: center; justify-content: center;
   padding: max(16px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) max(16px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
   background: var(--scrim);
 }
@@ -10,10 +11,12 @@
   background: var(--elev); color: var(--text); border-radius: var(--radius-l); box-shadow: var(--shadow-pop);
 }
 .prc-head { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-3) var(--space-3) var(--space-5); border-bottom: 1px solid var(--rule); }
-.prc-title { font: 400 18px/1.2 var(--font-display); }
-.prc-progress { margin-left: auto; font-size: 13px; font-variant-numeric: tabular-nums; }
+.prc-title { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font: 400 18px/1.2 var(--font-display); }
+.prc-progress { margin-left: auto; flex: none; white-space: nowrap; font-size: 13px; font-variant-numeric: tabular-nums; }
 .prc-body { flex: 1; overflow: auto; display: flex; flex-direction: column; align-items: center; gap: var(--space-3); padding: var(--space-7) var(--space-5) var(--space-5); text-align: center; min-height: 220px; }
-.prc-word { font: 400 64px/1.15 var(--font-serif); letter-spacing: 0.06em; }
+.prc-word { max-width: 100%; font: 400 64px/1.15 var(--font-serif); letter-spacing: 0.06em; overflow-wrap: anywhere; }
+.prc-word-mid { font-size: 46px; }
+.prc-word-long { font-size: 32px; }
 .prc-py { font-family: var(--font-pinyin); font-size: 22px; }
 .prc-gloss { font: 400 18px/1.45 var(--font-book); max-width: 40ch; }
 .prc-ctx { color: var(--text-2); font-size: 17px; line-height: 1.7; max-width: 32em; }
@@ -24,7 +27,9 @@
 .prc-save[aria-pressed='true'] svg { fill: currentColor; }
 .prc-foot { display: flex; justify-content: center; gap: var(--space-3); padding: var(--space-4) var(--space-5) var(--space-5); }
 .prc-foot .btn { min-width: 120px; min-height: 44px; justify-content: center; }
-.prc-end { display: grid; gap: var(--space-2); }
+.prc-end-btns { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-3); }
+.prc-end { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
+.prc-save-missed { justify-self: center; max-width: 100%; height: auto; min-height: 44px; margin-top: var(--space-3); white-space: normal; }
 .prc-end-title { margin: 0; font: 400 32px/1.2 var(--font-display); }
 
 /* ---------- Fill the gap ---------- */
@@ -60,14 +65,59 @@
 .prc-next { flex: none; }
 .prc-next .kbd { margin-left: 6px; }
 @media (pointer: coarse) { .prc-modes .rd-seg-btn { min-height: 40px; } }
+
+/* ---------- Listen ---------- */
+.prc-hear-btn { width: 92px; height: 92px; margin-top: var(--space-3); padding: 0; justify-content: center; border-radius: 50%; }
+.prc-hear-btn .icon { width: 36px; height: 36px; }
+.prc-hear-line { margin: 0; font-size: 15px; }
+.prc-foot .prc-choice .prc-meaning { font: 400 16px/1.35 var(--font-book); }
+
+/* ---------- Write ---------- */
+.prc-write .prc-body { padding-top: var(--space-5); gap: var(--space-2); }
+.prc-cells { display: flex; gap: 6px; }
+/* The word as it is being written, one box a character: empty until it is finished. */
+.prc-cell { width: 38px; height: 38px; font-size: 27px; line-height: 38px; border-bottom: 2px solid var(--border); }
+.prc-cell-now { border-bottom-color: var(--accent); }
+.prc-pad { position: relative; flex: none; margin-top: var(--space-2); }
+/* While the strokes load the square is there, empty. */
+.prc-pad-wait { display: grid; place-items: center; border: 1.5px solid var(--border); border-radius: var(--radius-s); background: var(--bg); }
+/* The practice square: a frame, with the cross and the diagonals that school paper has, faint and behind the strokes. A finger or a
+   pencil draws here, so nothing scrolls, zooms or is selected under it. */
+.wr-pad {
+  position: relative; border: 1.5px solid var(--border); border-radius: var(--radius-s); background: var(--bg); overflow: hidden;
+  touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: crosshair;
+}
+.wr-pad::before {
+  content: ''; position: absolute; inset: 0; pointer-events: none; opacity: 0.8;
+  background:
+    linear-gradient(var(--rule), var(--rule)) center / 1px 100% no-repeat,
+    linear-gradient(var(--rule), var(--rule)) center / 100% 1px no-repeat;
+}
+.wr-pad svg { position: relative; display: block; touch-action: none; }
 @media (hover: none) and (pointer: coarse) { .prc-card .kbd { display: none; } }
 /* A phone on its side: the whole card scrolls, so the sentence is not left a strip above the choices. */
 @media (max-height: 560px) {
-  .prc-gap { overflow: auto; }
-  .prc-gap .prc-body { flex: none; min-height: 0; overflow: visible; }
-  .prc-gap .prc-foot { padding-top: 0; }
+  .prc-gap, .prc-write { overflow: auto; }
+  .prc-gap .prc-body, .prc-write .prc-body { flex: none; min-height: 0; overflow: visible; }
+  .prc-gap .prc-foot, .prc-write .prc-foot { padding-top: 0; }
+  .prc-hear .prc-body { padding-top: var(--space-3); gap: var(--space-1); }
+  .prc-hear-btn { width: 56px; height: 56px; margin-top: 0; }
+  .prc-hear-btn .icon { width: 24px; height: 24px; }
+}
+/* With room beside it, the square stands next to the reading and the meaning, and none of it is below the edge. */
+@media (max-height: 560px) and (min-width: 560px) {
+  .prc-write .prc-body { display: grid; grid-template-columns: 1fr auto; grid-auto-rows: min-content; justify-items: center; column-gap: var(--space-4); padding-top: var(--space-3); padding-bottom: var(--space-3); }
+  .prc-write .prc-body > * { grid-column: 1; }
+  .prc-write .prc-body > .prc-pad { grid-column: 2; grid-row: 1 / span 8; margin-top: 0; }
+  .prc-write .prc-body > .prc-wait { grid-column: 1 / -1; }
 }
 @media (max-width: 640px) {
+  /* Four ways to practice fit on one line in most languages; the longest take two. */
+  .prc-modes { padding-inline: var(--space-3); }
+  .prc-modes .rd-seg { flex-wrap: wrap; justify-content: center; }
+  .prc-modes .rd-seg-btn { padding: 0 9px; }
   .prc-word { font-size: 52px; }
+  .prc-word-mid { font-size: 40px; }
+  .prc-word-long { font-size: 30px; }
   .prc-body { padding-top: var(--space-6); }
 }

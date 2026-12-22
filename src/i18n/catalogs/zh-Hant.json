@@ -2352,5 +2352,28 @@
   "other": "{n} 張要再看"
  },
  "LinguPengu is for reading real books in {language}.": "LinguPengu 讓你閱讀真正的{language}書籍。",
- "After that, files that are new are added by themselves whenever you open the app with a connection.": "之後只要連網開啟 App，新的檔案就會自動補上。"
+ "After that, files that are new are added by themselves whenever you open the app with a connection.": "之後只要連網開啟 App，新的檔案就會自動補上。",
+ "Listen [practice]": "聽",
+ "Write [practice]": "寫",
+ "What does it mean?": "這是什麼意思？",
+ "Play again": "再聽一次",
+ "Show me": "示範一次",
+ "Write the word here, stroke by stroke.": "在這裡一筆一畫地寫出這個詞。",
+ "You will see this one again.": "這個詞待會還會再出現。",
+ "Write it": "動手寫",
+ "Practice the first {n} words of this list, small grammar words left out": "練習這份清單的前 {n} 個詞，不含虛詞",
+ "Keep going as I read": "隨著閱讀繼續儲存",
+ "As you read on, LinguPengu saves the next chapters by itself whenever it has a connection.": "你繼續往下讀時，只要有連線，LinguPengu 就會自動儲存後面的章節。",
+ "Paused: it would use Claude now, which is paid for by use. To allow that, turn this off and on again.": "已暫停：現在會用到按量計費的 Claude。若要允許，請關閉後再開啟一次。",
+ "Before you read a chapter, open Words in the chapter list and tap Practice. You learn its new words as cards, in their sentences, by ear, or by writing them stroke by stroke.": "讀一章之前，在章節列表裡打開「詞語」，點「練習」，就能用字卡、原句填空、聽音或一筆一畫書寫來學這一章的生詞。",
+ "Before you read a chapter, open Words in the chapter list and tap Practice. You learn its new words as cards, in their sentences or by ear.": "讀一章之前，在章節列表裡打開「詞語」，點「練習」，就能用字卡、原句填空或聽音來學這一章的生詞。",
+ "Save the {n} missed words to flashcards": {
+  "other": "把答錯的 {n} 個詞加入複習卡"
+ },
+ "Next {n} words": {
+  "other": "接下來 {n} 個詞"
+ },
+ "{n} words were left out: their strokes need the internet.": {
+  "other": "有 {n} 個詞沒寫：筆順需要連網才能載入。"
+ }
 }

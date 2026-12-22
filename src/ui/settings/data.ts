@@ -17,6 +17,7 @@ import { notStored, obtainable, savePack, storedCount, type PackFile } from '../
 import { canKeepOffline, noteOfflineAsked, offlineFiles, offlineLangs } from '../../core/offlineKeep';
 import { forgetTranslations, savedCounts } from '../../core/savedTranslations';
 import { keepAwake } from '../../core/keepAwake';
+import { bookToSave, forgetAhead } from '../library/keepAhead';
 import { chromeSupported, getTranslator } from '../../translate';
 import { listChineseVoices, listVoicesFor, voiceLabel } from '../../speech/tts';
 import { onIPhoneOrIPad } from '../fullscreen';
@@ -92,7 +93,8 @@ export async function eraseAllData(ctx: AppContext): Promise<void> {
   // would write it into the empty library. This page's syncer is stopped and waited for (it applies nothing once stopped), and
   // the wipe holds the sync lock, so a sync in another tab ends first and finds its switch off after.
   await currentSyncer()?.stop();
-  // And a Save translations job, whose next answer would be kept after the wipe.
+  // And a Save translations job, whose next answer would be kept after the wipe, once none can start by itself.
+  forgetAhead();
   await import('../library/translateAhead').then((m) => m.stopFor()).catch(() => {});
   await withoutSync(() => erase(ctx));
 }
@@ -148,8 +150,12 @@ function offlineRow(ctx: AppContext): HTMLElement {
   const checks = h('ul.set-ready', { 'aria-label': tt('What works with no connection') });
   const showChecks = async (): Promise<void> => {
     const items = await readiness(ctx).catch(() => []);
+    const here = checks.contains(document.activeElement);
     checks.replaceChildren(...items.map((it) => h('li', { class: it.ok ? 'set-ready-ok' : 'set-ready-no' },
-      icon(it.ok ? 'check' : 'info'), h('span', null, h('b', null, it.name), ' ', it.line))));
+      icon(it.ok ? 'check' : 'info'), h('span', null, h('b', null, it.name), ' ', it.line),
+      // What the dialog saved is counted again, and the button drawn anew keeps the focus the dialog gave back.
+      it.save ? h('button.btn.btn-sm', { type: 'button', onclick: () => void it.save!().then(showChecks) }, tt('Save translations')) : null)));
+    if (here) checks.querySelector('button')?.focus({ preventScroll: true });
   };
   void showChecks();
   let files: Promise<PackFile[]> | null = null;
@@ -206,7 +212,7 @@ function offlineRow(ctx: AppContext): HTMLElement {
     checks);
 }
 
-interface Ready { ok: boolean; name: string; line: string }
+interface Ready { ok: boolean; name: string; line: string; /** Opens Save translations; resolves once it is closed. */ save?: () => Promise<void> }
 
 /** What this library has for reading with no connection, beside its files: books, a voice, translations, and a browser that keeps them. */
 export async function readiness(ctx: AppContext): Promise<Ready[]> {
@@ -220,6 +226,10 @@ export async function readiness(ctx: AppContext): Promise<Ready[]> {
   ]);
   const language = langName(L.id, L.name);
   // Only a voice of this device speaks offline: the Mac's and the account's are made elsewhere.
+  const book = await bookToSave(ctx, books);
+  const save = book && (() => import('../library/translateAhead').then((m) => m.openTranslateAhead(ctx, book)).catch(() => {}));
+  // The button is for the book read last: how to do it for another is said where there is another.
+  const how = books.length === 1 ? '' : ' ' + tt('To save more, open a book’s menu in the library and choose Save translations.');
   const own = voices.find((v) => v.localService && !/^dushu-/.test(v.voiceURI));
   const out: Ready[] = [
     { ok: books.length > 0, name: tt('Books'), line: books.length ? ttn(books.length, '{n} book on this device.', '{n} books on this device.') : tt('None yet. Add the ones you want to read.') },
@@ -227,10 +237,10 @@ export async function readiness(ctx: AppContext): Promise<Ready[]> {
       ? tt('No {language} voice on this device. Get one in Settings > Accessibility > Read & Speak.', { language })
       : tt('No {language} voice on this device. Get one in your computer’s settings for spoken content.', { language }) },
     chrome === 'yes'
-      ? { ok: true, name: tt('Translations'), line: tt('Chrome translates on this device.') }
+      ? { ok: true, name: tt('Translations'), line: tt('Chrome translates on this device.'), save }
       : { ok: saved.texts > 0, name: tt('Translations'), line: (saved.texts
         ? tt('{texts} saved, from {books}.', { texts: ttn(saved.texts, '{n} paragraph or sentence', '{n} paragraphs and sentences'), books: ttn(saved.books, '{n} book', '{n} books') })
-        : tt('None saved yet.')) + ' ' + tt('To save more, open a book’s menu in the library and choose Save translations.') },
+        : tt('None saved yet.')) + how, save },
   ];
   if (typeof navigator.storage?.persisted === 'function') {
     out.push({ ok: kept, name: tt('Storage'), line: kept ? tt('The browser keeps all of this.')

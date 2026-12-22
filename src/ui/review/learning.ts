@@ -41,12 +41,19 @@ export const PRACTICE_SIZE = 20;
  * As rows for the practice run (ui/vocab/practice.ts), which never touches the schedule. Of equally shaky words, those graded
  * longest ago come first, so a second run is not the same twenty.
  */
-export function practiceRows(items: readonly VocabItem[], n = PRACTICE_SIZE): LookupRow[] {
+export function practiceRows(items: readonly VocabItem[], n = PRACTICE_SIZE): PracticeRow[] {
   return [...items]
     .sort((a, b) => b.srs.lapses - a.srs.lapses || a.srs.interval - b.srs.interval || (a.srs.last ?? 0) - (b.srs.last ?? 0) || b.addedAt - a.addedAt)
     .slice(0, n)
-    .map((v) => ({ day: '', id: v.id, word: v.simp, pinyin: v.pinyin, gloss: v.gloss, count: 1, first: v.addedAt, last: v.addedAt, ...(v.context ? { context: v.context } : {}) }));
+    .map(practiceRow);
 }
+
+/** A row with its flashcard: the word in both scripts (麵 is 面 in simplified, and 面 alone does not say which it was), and as it is saved. */
+export type PracticeRow = LookupRow & { item?: VocabItem };
+
+/** A saved word, or one that would be saved so, as a row of a practice run. */
+export const practiceRow = (v: VocabItem): PracticeRow =>
+  ({ item: v, day: '', id: v.id, word: v.simp, pinyin: v.pinyin, gloss: v.gloss, count: 1, first: v.addedAt, last: v.addedAt, ...(v.context ? { context: v.context } : {}) });
 
 export interface ReviewCards {
   due: VocabItem[];

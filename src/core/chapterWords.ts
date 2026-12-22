@@ -13,6 +13,8 @@ export interface ChapterWord {
   key: string;
   /** The word as the chapter shows it (its first spelling there). */
   word: string;
+  /** Another language: the word as that sentence writes it (Podría), which tells its meanings apart (poder "can", el poder "power"). */
+  surface?: string;
   /** Times it occurs in the chapter. */
   count: number;
   /** Numbered pinyin of its most common reading in this chapter, one syllable per character. */
@@ -84,6 +86,13 @@ export interface ChapterWordsOptions {
   here?(i: number): readonly HereFix[] | undefined;
 }
 
+/** The dictionary form; a phrase is kept there in small letters, and the page knows its capitals (zum Beispiel). */
+function baseForm(tok: { text: string; lemma?: string }): string {
+  const { text, lemma } = tok;
+  if (!lemma) return text;
+  return lemma !== text && lemma.toLowerCase() === text.toLowerCase() && text[0] === text[0].toLowerCase() ? text : lemma;
+}
+
 const pauseForPage = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
 
 /** Count the words of a chapter's paragraphs (`texts`, as the reader shows them). */
@@ -120,7 +129,7 @@ export async function chapterWords(texts: readonly string[], dict: Dictionary, l
       let row = byKey.get(key);
       if (!row) {
         row = {
-          key, word: other ? tok.lemma || tok.text : tok.text, count: 0, pinyin: other ? [] : tok.pinyin ?? [], first: total,
+          key, word: other ? baseForm(tok) : tok.text, ...(other ? { surface: tok.text } : {}), count: 0, pinyin: other ? [] : tok.pinyin ?? [], first: total,
           sentence: sentenceAround(text, tok.start, tok.end, spaced),
           prev: tokens[t - 1]?.text ?? '', next: tokens[t + 1]?.text ?? '',
           readings: new Map(),

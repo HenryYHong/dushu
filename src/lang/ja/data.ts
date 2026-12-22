@@ -74,14 +74,8 @@ export async function gunzip(bytes: Uint8Array): Promise<Uint8Array> {
   return gunzipSync(bytes);
 }
 
-/** A data file's bytes over fetch (so the service worker can cache it), refusing the HTML a dev server sends for a 404. */
-export async function fetchBytes(url: string): Promise<Uint8Array> {
-  const res = await fetch(url);
-  if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
-  const bytes = new Uint8Array(await res.arrayBuffer());
-  if (bytes[0] === 0x3c && /^\s*<(!doctype|html)/i.test(new TextDecoder().decode(bytes.subarray(0, 100)))) throw new Error(`${url}: not a data file`);
-  return bytes;
-}
+/** A data file's bytes, from the copy stored on this device when the request brings nothing (core/dataFetch.ts). */
+export { fetchDataBytes as fetchBytes } from '../../core/dataFetch';
 
 function parseForm(raw: string, kana: boolean): Form {
   let text = raw;

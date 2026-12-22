@@ -58,9 +58,8 @@ export function hintOf(gloss: string, words: readonly string[]): string {
   return gloss.replace(lang().spaced ? new RegExp(`(?<![\\p{L}\\p{M}])(?:${own})(?![\\p{L}\\p{M}])`, 'giu') : new RegExp(own, 'g'), '…');
 }
 
-/** A looked-up or saved word as this mode uses it. `text` puts it in the reader's script (render.ts scriptView). */
-export function gapWord(row: LookupRow, text: (s: string) => string, dict: Dictionary | null): GapWord {
-  const word = text(row.word);
+/** A looked-up or saved word as this mode uses it. `text` puts it in the reader's script (render.ts scriptView), as `word` is. */
+export function gapWord(row: LookupRow, text: (s: string) => string, dict: Dictionary | null, word = text(row.word)): GapWord {
   const sentence = row.context?.sentence ? text(row.context.sentence) : '';
   const place = { at: row.context?.at, reading: row.pinyin, dict };
   // The key last and alone: folded, it can be another word of the same sentence.
@@ -81,13 +80,17 @@ function meanings(gloss: string): string[] {
   return own.length ? own : [gloss.toLowerCase().trim()];
 }
 
+/** One word that begins the other is nearly the same meaning: often, oftentimes. */
+const alike = (a: string, b: string): boolean =>
+  a === b || (Math.min(a.length, b.length) >= 4 && !/\s/.test(a + b) && (a.startsWith(b) || b.startsWith(a)));
+
 /** Would `b` be right in the gap `a` left, as the same word or as another word for the same thing? */
-function sameWord(a: GapWord, b: GapWord, dict: Dictionary | null): boolean {
+export function sameWord(a: GapWord, b: GapWord, dict: Dictionary | null): boolean {
   const names = (w: GapWord) => [w.row.id, w.row.word, w.form].map((x) => (isChinese() ? dict?.toSimplified(x) ?? x : x.toLowerCase()));
   const own = new Set(names(a));
   if (names(b).some((n) => own.has(n))) return true;
-  const means = new Set(meanings(a.row.gloss));
-  return meanings(b.row.gloss).some((m) => means.has(m));
+  const means = meanings(a.row.gloss);
+  return meanings(b.row.gloss).some((m) => means.some((x) => alike(x, m)));
 }
 
 const isUpper = (s: string) => !!s && s[0] !== s[0].toLocaleLowerCase(lang().tag);
@@ -97,7 +100,7 @@ const first = (s: string, up: boolean) => {
   return (up ? c.toLocaleUpperCase(lang().tag) : c.toLocaleLowerCase(lang().tag)) + s.slice(c.length);
 };
 
-function kindOf(w: GapWord, dict: Dictionary | null): Kind {
+export function kindOf(w: GapWord, dict: Dictionary | null): Kind {
   return (w.kind ??= readKind(w, dict));
 }
 function readKind(w: GapWord, dict: Dictionary | null): Kind {
@@ -143,7 +146,7 @@ function dressed(other: GapWord, w: GapWord, script: Script, dict: Dictionary | 
 }
 
 /** What another word is worth less for coming from outside this run: enough to stay behind one as alike, not one unlike the word. */
-const OUTSIDE = 2;
+export const OUTSIDE = 2;
 
 /**
  * The question for a word: its sentence with a gap, its meaning, and four choices in no order. The wrong ones are the words most

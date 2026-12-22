@@ -718,6 +718,11 @@
    "src/ui/settings/settings.ts"
   ]
  },
+ "As you read on, LinguPengu saves the next chapters by itself whenever it has a connection.": {
+  "where": [
+   "src/ui/library/translateAhead.ts"
+  ]
+ },
  "Ask local AI about context": {
   "where": [
    "src/ui/popup/wordView.ts"
@@ -825,6 +830,16 @@
  "Backup saved to your downloads.": {
   "where": [
    "src/ui/settings/data.ts"
+  ]
+ },
+ "Before you read a chapter, open Words in the chapter list and tap Practice. You learn its new words as cards, in their sentences or by ear.": {
+  "where": [
+   "src/ui/about/about.ts"
+  ]
+ },
+ "Before you read a chapter, open Words in the chapter list and tap Practice. You learn its new words as cards, in their sentences, by ear, or by writing them stroke by stroke.": {
+  "where": [
+   "src/ui/about/about.ts"
   ]
  },
  "Best: {n} days": {
@@ -2934,6 +2949,11 @@
    "src/ui/review/review.ts"
   ]
  },
+ "Keep going as I read": {
+  "where": [
+   "src/ui/library/translateAhead.ts"
+  ]
+ },
  "Keep it": {
   "where": [
    "src/ui/settings/account.ts"
@@ -3176,6 +3196,11 @@
  "Link for your other devices": {
   "where": [
    "src/ui/settings/mac.ts"
+  ]
+ },
+ "Listen [practice]": {
+  "where": [
+   "src/ui/vocab/practice.ts"
   ]
  },
  "Little King Buby loses his first tooth, and Ratón Pérez, the mouse who comes for children's teeth, takes him across Madrid to the home of a poor boy.": {
@@ -3716,6 +3741,12 @@
    "src/ui/popup/wordView.ts"
   ]
  },
+ "Next {n} words": {
+  "one": "Next word",
+  "where": [
+   "src/ui/vocab/practice.ts"
+  ]
+ },
  "Next: {title}": {
   "where": [
    "src/ui/reader/pager.ts"
@@ -3918,7 +3949,8 @@
  },
  "No {language} voice is available. Choose or install a {language} voice in Settings.": {
   "where": [
-   "src/speech/tts.ts"
+   "src/speech/tts.ts",
+   "src/ui/vocab/practice.ts"
   ]
  },
  "No {language} voice on this device. Get one in Settings > Accessibility > Read & Speak.": {
@@ -4532,6 +4564,11 @@
    "src/ui/reader/reader.ts"
   ]
  },
+ "Paused: it would use Claude now, which is paid for by use. To allow that, turn this off and on again.": {
+  "where": [
+   "src/ui/library/translateAhead.ts"
+  ]
+ },
  "Perfective": {
   "where": [
    "src/ui/popup/langWordView.ts"
@@ -4626,6 +4663,11 @@
    "src/ui/popup/translation.ts"
   ]
  },
+ "Play again": {
+  "where": [
+   "src/ui/vocab/practice.ts"
+  ]
+ },
  "Play audio": {
   "where": [
    "src/ui/review/review.ts"
@@ -4658,6 +4700,7 @@
  },
  "Practice": {
   "where": [
+   "src/ui/reader/wordsTab.ts",
    "src/ui/vocab/lookups.ts",
    "src/ui/vocab/practice.ts"
   ]
@@ -4670,6 +4713,11 @@
  "Practice is extra: it doesn’t change when your cards are due.": {
   "where": [
    "src/ui/review/review.ts"
+  ]
+ },
+ "Practice the first {n} words of this list, small grammar words left out": {
+  "where": [
+   "src/ui/reader/wordsTab.ts"
   ]
  },
  "Practice the last 7 days": {
@@ -5195,6 +5243,12 @@
    "src/ui/shortcuts.ts"
   ]
  },
+ "Save the {n} missed words to flashcards": {
+  "one": "Save the missed word to flashcards",
+  "where": [
+   "src/ui/vocab/practice.ts"
+  ]
+ },
  "Save to flashcards": {
   "where": [
    "src/ui/reader/wordsTab.ts",
@@ -5205,7 +5259,8 @@
  "Save translations": {
   "where": [
    "src/ui/library/library.ts",
-   "src/ui/library/translateAhead.ts"
+   "src/ui/library/translateAhead.ts",
+   "src/ui/settings/data.ts"
   ]
  },
  "Save word": {
@@ -5566,6 +5621,11 @@
  "Show known words": {
   "where": [
    "src/ui/vocab/vocab.ts"
+  ]
+ },
+ "Show me": {
+  "where": [
+   "src/ui/vocab/practice.ts"
   ]
  },
  "Show pinyin": {
@@ -5999,7 +6059,8 @@
  },
  "Stroke order for this character needs the internet.": {
   "where": [
-   "src/ui/popup/writer.ts"
+   "src/ui/popup/writer.ts",
+   "src/ui/vocab/practice.ts"
   ]
  },
  "Stroke-order animation.": {
@@ -7842,6 +7903,11 @@
    "src/ui/welcome.ts"
   ]
  },
+ "What does it mean?": {
+  "where": [
+   "src/ui/vocab/practice.ts"
+  ]
+ },
  "What it is": {
   "where": [
    "src/ui/popup/fixView.ts"
@@ -8114,6 +8180,21 @@
    "src/ui/settings/translation.ts"
   ]
  },
+ "Write [practice]": {
+  "where": [
+   "src/ui/vocab/practice.ts"
+  ]
+ },
+ "Write it": {
+  "where": [
+   "src/ui/popup/writer.ts"
+  ]
+ },
+ "Write the word here, stroke by stroke.": {
+  "where": [
+   "src/ui/vocab/write.ts"
+  ]
+ },
  "Yes": {
   "where": [
    "src/ui/reader/reader.ts"
@@ -8225,6 +8306,11 @@
  "You opened LinguPengu from your Mac, so this device already uses it.": {
   "where": [
    "src/ui/settings/mac.ts"
+  ]
+ },
+ "You will see this one again.": {
+  "where": [
+   "src/ui/vocab/practice.ts"
   ]
  },
  "You will still get sign-in codes when you ask for one.": {
@@ -10672,6 +10758,12 @@
   "one": "{n} word saved, {due} due. {fresh} new from words you looked up.",
   "where": [
    "src/ui/vocab/model.ts"
+  ]
+ },
+ "{n} words were left out: their strokes need the internet.": {
+  "one": "One word was left out: its strokes need the internet.",
+  "where": [
+   "src/ui/vocab/practice.ts"
   ]
  },
  "{n} words will be added to your known words ({already} already known).": {

@@ -1,10 +1,13 @@
-// Stroke-order animation with hanzi-writer. The stroke data comes from jsdelivr on demand, cached for the session, and by the
+// Stroke-order animation with hanzi-writer, and writing the character on the same square. The stroke data comes from jsdelivr on demand, cached for the session, and by the
 // service worker for good (sw.js, so a character opened once works offline). For a character the data does not cover the section
 // stays hidden; one that was never stored says, with no connection, that it needs the internet.
 import { h } from '../dom';
 import { icon } from '../icons';
 import { tt } from '../../i18n';
 import { hasNoStrokes, noteNoStrokes, strokeDataPossible, strokesUrl } from '../../core/offlinePack';
+
+/** The side of the square a character is written in on the word card (popup.css .pp-stroke-write). */
+const WRITE_SIZE = 208;
 
 const cache = new Map<string, Promise<unknown>>();
 
@@ -55,13 +58,26 @@ export function createStrokeOrder(ch: string, onShown: () => void): HTMLElement 
         padding: 6,
         strokeColor: color('--text', '#222'),
         outlineColor: color('--border', '#ddd'),
+        drawingColor: color('--text', '#222'),
+        highlightColor: color('--accent', '#b8402e'),
+        highlightCompleteColor: color('--ok', '#2f7a4b'),
+        drawingWidth: 5,
         radicalColor: color('--accent', '#b8402e'),
         strokeAnimationSpeed: 1.2,
         delayBetweenStrokes: 220,
         charDataLoader: (_c: string, onComplete: (d: never) => void) => onComplete(data as never),
       });
-      const replay = h('button.btn.btn-sm.btn-ghost', { onclick: () => { void writer.animateCharacter(); } }, icon('refresh'), tt('Replay'));
-      section.appendChild(replay);
+      const replay = h('button.btn.btn-sm.btn-ghost', { onclick: () => { void writer.cancelQuiz(); void writer.animateCharacter(); } }, icon('refresh'), tt('Replay'));
+      // The square grows and empties, and the reader draws the character on it. Each stroke is checked; one missed three times is shown.
+      const write = h('button.btn.btn-sm.btn-ghost', { onclick: () => {
+        if (!box.classList.contains('pp-stroke-write')) {
+          box.classList.add('pp-stroke-write');
+          writer.updateDimensions({ width: WRITE_SIZE, height: WRITE_SIZE, padding: 14 });
+          onShown();
+        }
+        void writer.quiz({ showHintAfterMisses: 3, leniency: 1.2 });
+      } }, icon('pen'), tt('Write it'));
+      section.append(h('div.pp-stroke-btns', null, replay, write));
       void writer.animateCharacter();
       onShown();
     } catch {

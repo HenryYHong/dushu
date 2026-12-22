@@ -18,8 +18,16 @@ export function goalMessage(days: number, goal: number): string {
   return `${reached} ${streakLine}`;
 }
 
+/**
+ * The clocks running, oldest first. Practice opened inside a book or from Review starts one beside that screen's own; only the
+ * oldest counts, so the same minute is never counted twice, and the next takes over when it stops.
+ */
+const running: object[] = [];
+
 /** Starts counting for `lang`; `onGoal` hears when today's goal is reached. Returns the stop function. */
 export function startReadingClock(lang: LangId, onGoal?: (days: number, goal: number) => void): () => void {
+  const me = {};
+  running.push(me);
   let lastInput = Date.now();
   let lastTick = Date.now();
   let pending = 0;
@@ -44,7 +52,7 @@ export function startReadingClock(lang: LangId, onGoal?: (days: number, goal: nu
     // Never less than nothing: a clock set back by hand must not take away the reading that follows.
     const since = Math.max(0, Math.min(now - lastTick, TICK_MS * 2));
     lastTick = now;
-    if (document.visibilityState === 'visible' && (now - lastInput <= IDLE_MS || speaking())) pending += since / 1000;
+    if (running[0] === me && document.visibilityState === 'visible' && (now - lastInput <= IDLE_MS || speaking())) pending += since / 1000;
     if (pending >= 5) flush();
   };
   const timer = window.setInterval(tick, TICK_MS);
@@ -55,6 +63,8 @@ export function startReadingClock(lang: LangId, onGoal?: (days: number, goal: nu
   return () => {
     tick();
     flush();
+    const at = running.indexOf(me);
+    if (at >= 0) running.splice(at, 1);
     window.clearInterval(timer);
     document.removeEventListener('visibilitychange', onVisible);
     for (const type of INPUTS) document.removeEventListener(type, onInput, { capture: true });

@@ -6,7 +6,8 @@
 // their sentences are split as the word card splits them (core/text.ts splitSentences), so "Translate sentence" finds its own. A
 // request holds the sentences of several short paragraphs, numbered (translate/meanings.ts numbered), which costs a third as much
 // as one at a time; a paragraph whose answer did not keep its sentences apart is asked again whole. One book at a time, in the
-// background: the dialog can be closed and opened again, and what is done is kept if it stops halfway.
+// background: the dialog can be closed and opened again, and what is done is kept if it stops halfway. With "Keep going as I read"
+// the app runs the same job by itself, saying nothing (keepAhead.ts).
 import type { AppContext, BookMeta, Dictionary, Lexicon, Settings, Translator, TranslatorId } from '../../types';
 import { saveTranslations, savedAmong, translationKey, type SavedTranslation } from '../../core/savedTranslations';
 import { keepAwake } from '../../core/keepAwake';
@@ -19,6 +20,7 @@ import { getTranslator, pickTranslator, translateTarget } from '../../translate'
 import { aheadUsedUp, createAccountTranslator } from '../../translate/account';
 import { fetchClaudeStatus, resetClaudeStatus } from '../../translate/claude';
 import { batches, numbered, unnumbered } from '../../translate/meanings';
+import { QUOTA_MESSAGE } from '../../translate/mymemory';
 import { checkTranslation, cutOff, unverifiedDetail, type CheckIssue } from '../../translate/prompt';
 import { DEFAULT_TARGET } from '../../translate/targets';
 import { num, tt, ttm, ttn } from '../../i18n';
@@ -28,6 +30,7 @@ import { translationTerms } from '../popup/translation';
 import { paragraphsOf } from '../reader/chapter';
 import { inScript } from '../reader/shown';
 import { showModal } from './dialogs';
+import { endedAhead, forgetAhead, JOB_LOCK, keptAhead, lookSoon, pressedSave, setAhead, stoppedAhead } from './keepAhead';
 
 /** A paragraph, and its sentences when it has more than one: `sent` is what is asked, with a lone "……" kept to the sentence before it. */
 export interface Unit { text: string; key: string; sentences: { sent: string; key: string }[] }
@@ -60,7 +63,7 @@ const GIVE_UP = 3;
  * the job ends. The connection coming back, or the page being looked at again, ends a wait early and starts the count over.
  */
 const WAITS = [5, 30, 60, 60, 60, 60, 60, 60, 60].map((s) => s * 1000);
-/** A text asked again so often, by a translator that is there (it says it is busy, or answers the others), is taken for refused. */
+/** A text asked again so often, by a translator that is there (it says it is busy, or answers the others), is passed over. */
 const TRIES = 3;
 
 export interface AheadProgress {
@@ -170,6 +173,8 @@ function waitFor(ms: number, signal: AbortSignal): Promise<boolean> {
  */
 export async function translateAhead(todo: readonly Unit[], t: Translator, opts: {
   bookId: string; to: string; signal: AbortSignal; onProgress: (p: AheadProgress) => void; terms?: (text: string) => ReturnType<typeof translationTerms>;
+  /** Told of each paragraph that was refused. One passed over because the translator was busy, or out of reach, is not: it may well come the next time. */
+  onMissed?: (unit: Unit) => void;
   /** For tests: shorter waits. */
   waits?: readonly number[];
 }): Promise<AheadProgress> {
@@ -232,7 +237,7 @@ export async function translateAhead(todo: readonly Unit[], t: Translator, opts:
         if (opts.signal.aborted) throw e;
         const means = await meaningOf(e, t);
         if (means === 'odd') throw e;
-        if (means !== 'final' && (means === 'busy' || answers > before) && tries >= (means === 'busy' && again ? 0 : TRIES)) throw e;
+        if (means !== 'final' && (means === 'busy' || answers > before) && tries >= (means === 'busy' && again ? 0 : TRIES)) throw Object.assign(new Error(reasonOf(e)), { trouble: true });
         if (means === 'final' || silence >= waits.length) throw Object.assign(new Error(reasonOf(e)), { final: true });
         await waitTogether();
       }
@@ -291,7 +296,12 @@ export async function translateAhead(todo: readonly Unit[], t: Translator, opts:
       if (over.signal.aborted) return false;
       refusal = reasonOf(e);
       if ((e as { final?: boolean }).final) { stop('failed', refusal); return false; }
-      if (group.length === 1 && (whole || !group[0].sentences.length)) { p.missed++; opts.onProgress({ ...p }); return false; }
+      if (group.length === 1 && (whole || !group[0].sentences.length)) {
+        p.missed++;
+        if (!(e as { trouble?: boolean }).trouble) opts.onMissed?.(group[0]);
+        opts.onProgress({ ...p });
+        return false;
+      }
     }
     // The run came back mixed up (or was too long to answer): each paragraph by itself, then whole.
     let kept = false;
@@ -323,6 +333,10 @@ interface Job {
   ended: Promise<void>;
   /** A dialog has said how it ended. */
   told: boolean;
+  /** The app's own ("Keep going as I read"): nothing is said when it ends, and the screen may sleep. */
+  quiet: boolean;
+  /** The translator that does it. */
+  by: TranslatorId;
 }
 let job: Job | null = null;
 const watchers = new Set<() => void>();
@@ -350,6 +364,11 @@ export async function pickAhead(settings: Settings, dict: Dictionary): Promise<T
   return await chrome.availability() === 'yes' ? chrome : account;
 }
 
+/** Whether `t` can translate a book now. */
+export const canSave = async (t: Translator): Promise<boolean> => t.id !== 'gloss' && await t.availability().catch(() => 'no') === 'yes';
+/** Whether the day's free translations are used up; `reason`: what the job that ended said. */
+export const usedUp = (t: Translator, reason?: string): boolean => (t.id === 'account' && aheadUsedUp() !== null) || reason === tt(QUOTA_MESSAGE);
+
 /** The book's names, once they have been found: a name keeps one spelling through the book. Waits for a first scan 20 s at most. */
 async function lexiconOf(ctx: AppContext, bookId: string, signal: AbortSignal): Promise<Lexicon | undefined> {
   try {
@@ -373,32 +392,59 @@ const endingOf = ({ title, progress: p }: Job): string => (p.state === 'failed' 
 /** What a plan made in the dialog comes to: the paragraphs, the language they are to be in, and the translator. */
 interface Plan { todo: Unit[]; into: string; t: Translator; dict: Dictionary }
 
-function startJob(ctx: AppContext, book: BookMeta, title: string, plan: Plan): void {
+function startJob(ctx: AppContext, book: BookMeta, title: string, plan: Plan, quiet = false): Job {
   const ctl = new AbortController();
-  const mine: Job = { bookId: book.id, title, progress: { state: 'running', done: 0, total: plan.todo.length, missed: 0 }, stop: () => ctl.abort(), ended: Promise.resolve(), told: false };
+  const mine: Job = { bookId: book.id, title, progress: { state: 'running', done: 0, total: plan.todo.length, missed: 0 }, stop: () => ctl.abort(), ended: Promise.resolve(), told: false, quiet, by: plan.t.id };
   job = mine;
   tell();
-  mine.ended = runJob(ctx, mine, plan, ctl.signal);
+  const run = () => runJob(ctx, mine, plan, ctl.signal);
+  // Held while the reader's own job runs, so that another tab does not start on the same book by itself (keepAhead.ts, which
+  // holds it for the app's own). It is never waited for: the reader asked.
+  mine.ended = quiet || !navigator.locks ? run() : navigator.locks.request(JOB_LOCK, { mode: 'shared', ifAvailable: true }, run).then(() => {});
+  return mine;
+}
+
+/** Whether the app may start a job by itself: none runs, and no dialog is open, where the reader is choosing. */
+export const freeForAhead = (): boolean => job?.progress.state !== 'running' && !watchers.size;
+
+/** Ends the app's own job, if one runs: the switch went off, or the translator it was started with is not the reader's any more. */
+export const stopQuiet = (bookId = job?.bookId): void => { if (job?.quiet && job.bookId === bookId) job.stop(); };
+
+/** A book's title in the script the reader chose. */
+function titleOf(ctx: AppContext, book: BookMeta): string {
+  const dict = ctx.dictSync();
+  return dict ? inScript(book.title, ctx.settings.get().script, dict, book.script) : book.title;
+}
+
+/** The app's own job ("Keep going as I read"), and how it ended. */
+export async function saveQuietly(ctx: AppContext, { book, plan }: { book: BookMeta; plan: Plan }): Promise<AheadProgress> {
+  const mine = startJob(ctx, book, titleOf(ctx, book), plan, true);
+  await mine.ended;
+  return mine.progress;
 }
 
 async function runJob(ctx: AppContext, mine: Job, { todo, into, t, dict }: Plan, signal: AbortSignal): Promise<void> {
-  const sleep = keepAwake();
+  const sleep = mine.quiet ? () => {} : keepAwake();
+  const missed: string[] = [];
   try {
     const lexicon = await lexiconOf(ctx, mine.bookId, signal);
     await translateAhead(todo, t, {
       bookId: mine.bookId, to: into, signal,
       terms: isChinese() ? (text) => translationTerms(text, lexicon, dict, { tagged: true }) : undefined,
       onProgress: (p) => { mine.progress = p; tell(); },
+      onMissed: ({ key }) => { missed.push(key); },
     });
   } catch (e) {
     mine.progress = { ...mine.progress, state: 'failed', reason: e instanceof Error ? e.message : tt('Translation failed.') };
     tell();
   } finally {
     sleep();
+    endedAhead(mine.bookId, { failed: mine.progress.state === 'failed', usedUp: mine.progress.state === 'failed' && usedUp(t, mine.progress.reason), missed });
+    if (!mine.quiet) lookSoon();
     // With the dialog closed, the end is said in a line at the foot of the page: for a minute when it stopped early, and again
     // in the book's dialog, so nobody boards a plane thinking that it is done.
     const { state } = mine.progress;
-    if (!watchers.size && state !== 'stopped') ctx.toast(endingOf(mine), { ms: state === 'failed' ? 60_000 : 9000 });
+    if (!mine.quiet && !watchers.size && state !== 'stopped') ctx.toast(endingOf(mine), { ms: state === 'failed' ? 60_000 : 9000 });
   }
 }
 
@@ -422,7 +468,7 @@ export function spans(chapterCount: number, at: number): { count: number; label:
   return [...out, { count: left, label: at > 0 ? tt('To the end of the book') : tt('The whole book') }];
 }
 
-export async function openTranslateAhead(ctx: AppContext, book: BookMeta, title: string): Promise<void> {
+export async function openTranslateAhead(ctx: AppContext, book: BookMeta, title = titleOf(ctx, book)): Promise<void> {
   const place = await ctx.store.progress.get(book.id).catch(() => undefined);
   const at = Math.min(Math.max(place?.chapter ?? 0, 0), Math.max(0, book.chapterCount - 1));
   const choices = spans(book.chapterCount, at);
@@ -431,15 +477,30 @@ export async function openTranslateAhead(ctx: AppContext, book: BookMeta, title:
   let offWatch = () => {};
   await showModal<void>(tt('Save translations'), () => {
     const select = h('select.select.lib-ahead-span', { 'aria-label': tt('How far ahead') }, choices.map((c) => h('option', { value: String(c.count) }, c.label))) as HTMLSelectElement;
-    select.value = String((choices.find((c) => c.count >= 5) ?? choices[choices.length - 1]).count);
+    const last = choices[choices.length - 1].count;
+    const kept = keptAhead(book.id);
+    select.value = String((choices.find((c) => (kept ? c.count === kept.n : c.count >= 5)))?.count ?? last);
+    const keep = h('input.set-switch-input', { type: 'checkbox', role: 'switch', 'aria-label': tt('Keep going as I read'), 'aria-describedby': 'lib-ahead-help' }) as HTMLInputElement;
+    const help = h('span.lib-ahead-help', { id: 'lib-ahead-help' });
     const line = h('p.lib-ahead-line', { role: 'status', 'aria-live': 'polite' });
     const fill = h('div.lib-bar-fill');
     const bar = h('div.lib-bar.lib-ahead-bar', { role: 'progressbar', 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-label': tt('Progress'), hidden: true }, fill);
     const go = h('button.btn.btn-primary', { type: 'button', disabled: true }) as HTMLButtonElement;
-    const stop = h('button.btn', { type: 'button', hidden: true, onclick: () => job?.stop() }, icon('stop'), tt('Stop')) as HTMLButtonElement;
+    const stop = h('button.btn', { type: 'button', hidden: true, onclick: () => { stoppedAhead(); job?.stop(); } }, icon('stop'), tt('Stop')) as HTMLButtonElement;
     go.append(icon('download'), tt('Save'));
     let ready: Plan | null = null;
     let asked = 0;
+    /** The translator there is now, and the one the reader has been told of: only that one may cost them anything by itself. */
+    let now: TranslatorId | undefined;
+    let told: TranslatorId | undefined;
+    const showKeep = () => {
+      const on = keptAhead(book.id);
+      keep.checked = !!on;
+      const paused = !!on && now === 'claude' && on.by !== 'claude';
+      if (paused) told = now;
+      help.textContent = paused ? tt('Paused: it would use Claude now, which is paid for by use. To allow that, turn this off and on again.')
+        : tt('As you read on, LinguPengu saves the next chapters by itself whenever it has a connection.');
+    };
 
     /** What there is to do, after `said`: how the last job ended. */
     const plan = async (said = '') => {
@@ -450,8 +511,10 @@ export async function openTranslateAhead(ctx: AppContext, book: BookMeta, title:
       try {
         const dict = await ctx.dict();
         const [{ todo, saved, into }, t] = await Promise.all([planAhead(ctx, book, at, at + Number(select.value), dict), pickAhead(ctx.settings.get(), dict)]);
-        const can = t.id !== 'gloss' && await t.availability().catch(() => 'no') === 'yes';
+        const can = await canSave(t);
         if (!alive || mine !== asked) return;
+        now = can ? t.id : undefined;
+        showKeep();
         const say = (...parts: string[]) => { line.textContent = [said, ...parts].filter(Boolean).join(' '); };
         const have = saved ? ttn(saved, '{n} is saved already.', '{n} are saved already.') : '';
         if (!todo.length) { say(saved ? tt('Everything here is saved on this device.') : tt('There is nothing to translate here.')); return; }
@@ -467,6 +530,7 @@ export async function openTranslateAhead(ctx: AppContext, book: BookMeta, title:
             : covers ? tt('A day’s free allowance covers about {n} of these paragraphs. What is done is kept, and you can go on the next day.', { n: num(covers) })
             : tt('It has a free allowance each day: if that runs out, what is done is kept, and you can go on tomorrow.'));
         ready = { todo, into, t, dict };
+        told = t.id;
         go.disabled = false;
       } catch (e) {
         if (alive && mine === asked) line.textContent = e instanceof Error ? e.message : tt('Translation failed.');
@@ -502,23 +566,43 @@ export async function openTranslateAhead(ctx: AppContext, book: BookMeta, title:
     };
     watchers.add(watch);
     offWatch = () => { watchers.delete(watch); };
-    select.addEventListener('change', () => void plan());
+    const chosen = () => (Number(select.value) === last ? 0 : Number(select.value));
+    select.addEventListener('change', () => { if (keep.checked) setAhead(book.id, { n: chosen() }); void plan(); });
+    keep.addEventListener('change', () => {
+      if (keep.checked) setAhead(book.id, { n: chosen(), by: told });
+      else {
+        forgetAhead(book.id);
+        stopQuiet(book.id);
+      }
+      showKeep();
+    });
+    showKeep();
     go.addEventListener('click', () => {
       if (!ready || job?.progress.state === 'running') return;
       was = 'running';
+      pressedSave(book.id);
+      showKeep();
       startJob(ctx, book, title, ready);
     });
-    if (job?.progress.state === 'running') update();
-    else if (job?.progress.state === 'failed' && job.bookId === book.id && !job.told) conclude(job);
+    if (job?.progress.state === 'running') {
+      // Nothing is planned while it runs, so the translator there is now is the one that runs: turned on, the switch says of Claude
+      // what it says of it at any other time.
+      now = job.by;
+      showKeep();
+      update();
+    } else if (job?.progress.state === 'failed' && job.bookId === book.id && !job.told) conclude(job);
     else void plan();
     return {
       body: h('div.lib-ahead', null,
         h('p.lib-dlg-text', null, tt('Translates “{title}” ahead of time and keeps it on this device, so you can read whole paragraphs and sentences in translation with no connection, on a plane for example.', { title })),
         h('label.lib-dlg-field', null, h('span', null, tt('How far ahead')), select),
+        h('label.lib-ahead-keep', null, h('span', null, h('b', null, tt('Keep going as I read')), help),
+          h('span.set-switch', null, keep, h('span.set-switch-track', null, h('span.set-switch-thumb')))),
         line, bar),
       footer: [stop, go],
     };
   });
   alive = false;
   offWatch();
+  lookSoon();
 }

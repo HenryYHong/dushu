@@ -9,7 +9,7 @@ import { sanitizeSrs, schedule } from '../core/srs';
 import { sniffRaster } from '../import/imageType';
 import { countHan as countLetters } from '../import/han';
 import { TABLES, createIdbBackend, createMemoryBackend, friendlyError, type Backend, type Table } from './db';
-import { correctedCard, correctedCards } from './cardFixes';
+import { correctedCard, correctedLookup, correctedWords } from './cardFixes';
 import { SETTINGS_KEY, defaultsFor, sanitizePatch, sanitizeSettings } from './settings';
 import { langId, langKey } from '../lang/active';
 import { LANGS, isLangId } from '../lang/registry';
@@ -326,9 +326,11 @@ export async function openStore(name = 'dushu', opts: { idbTimeoutMs?: number } 
     rebuildKnown();
   };
 
-  let cards = await db.getAll<VocabItem>('vocab');
-  if (langId() === 'zh' && cards.some(correctedCard)) {
-    const ops = correctedCards(cards, new Map((await db.getAll<SyncRow>('sync')).map((r) => [r.key, r])));
+  const zh = langId() === 'zh';
+  const [saved, looked] = await Promise.all([db.getAll<VocabItem>('vocab'), zh ? db.getAll<LookupRow>('lookups') : []]);
+  let cards = saved;
+  if (zh && (cards.some(correctedCard) || looked.some(correctedLookup))) {
+    const ops = correctedWords(cards, looked, new Map((await db.getAll<SyncRow>('sync')).map((r) => [r.key, r])));
     // A full disk keeps the old meanings, not the reader out of the library: the next opening tries again.
     if (ops.length) await write(ops).catch((e) => console.warn('saved words kept their old meanings', e));
     cards = await db.getAll<VocabItem>('vocab');

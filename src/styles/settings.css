@@ -275,6 +275,12 @@
 /* Use offline (settings/data.ts): the button, and how much is saved under it. */
 .set-offline { display: flex; flex-direction: column; align-items: flex-end; text-align: right; gap: var(--space-2); }
 .set-offline-status:empty { display: none; }
+/* A long line of status beside it does not squeeze what the row says; on a phone, where it stands under it, it starts at the left. */
+.set-offline-row .set-row-ctrl { max-width: 45%; }
+@media (max-width: 640px) {
+  .set-offline-row .set-row-ctrl { max-width: none; }
+  .set-offline { align-items: flex-start; text-align: left; }
+}
 /* The row and, under it across the whole width, what of a trip's needs is here. */
 .set-offline-row > .set-row { border: 0; }
 .set-offline-row { padding-bottom: var(--space-4); }
@@ -284,3 +290,10 @@
 .set-ready .icon { flex: none; width: 15px; height: 15px; margin-top: 2px; color: var(--text-3); }
 .set-ready b { font-weight: 600; color: var(--text); }
 .set-ready-ok .icon { color: var(--ok); }
+/* Save translations, beside its line; on a phone under it, so the line keeps its width. */
+.set-ready .btn { flex: none; margin-left: auto; }
+@media (max-width: 640px) {
+  .set-ready li:has(.btn) { flex-wrap: wrap; }
+  .set-ready li:has(.btn) > span { flex: 1 1 calc(100% - 23px); }
+  .set-ready .btn { margin-left: 23px; }
+}

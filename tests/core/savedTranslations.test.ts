@@ -60,4 +60,12 @@ describe('what is kept', () => {
     expect([...await savedAmong([a, b, c, d])]).toEqual([d]);
     expect(await savedCounts('es')).toEqual({ texts: 1, books: 1 });
   });
+  it('says so when nothing can be kept any longer: another tab has a later version of the database', async () => {
+    const other = await new Promise<IDBDatabase>((done) => { const req = indexedDB.open('dushu-translations', 2); req.onsuccess = () => done(req.result); });
+    await expect(saveTranslations([row(translationKey('zh', 'en', '他走了。'))])).rejects.toThrow('could not keep');
+    other.close();
+    await new Promise((done) => { indexedDB.deleteDatabase('dushu-translations').onsuccess = done; });
+    await saveTranslations([row(translationKey('zh', 'en', '他走了。'))]);
+    expect((await savedCounts('zh')).texts).toBe(1);
+  });
 });
