@@ -80,7 +80,8 @@ export function glossScore(gloss: string, q: GlossQuery): number {
     const p = part.trim().replace(/[?!.…]+$/, '');
     const b = bare(p);
     let s = 0;
-    if (b === q.text || p === q.text) {
+    // (Chinese meanings mark an adjective or adverb: happy 高兴的.)
+    if (b === q.text || p === q.text || p === `${q.text}的` || p === `${q.text}地`) {
       // "station" is the noun before "to station", but "run" may be either.
       s = 100 - (/^to\s/.test(p) === q.verb ? 0 : q.verb ? 12 : 5) - (plain.length < low.length ? 4 : 0);
     } else if (q.re.test(p)) {

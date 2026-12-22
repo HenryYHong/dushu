@@ -36,6 +36,11 @@ describe('a spaced language', () => {
     // Written as the language writes it.
     expect((await heads('fr', 'on time', 20)).filter((h) => /' /.test(h))).toEqual([]);
   });
+  it('finds English by a Chinese meaning, an adjective too', async () => {
+    expect((await heads('en', '图书馆'))[0]).toBe('library');
+    const glad = await heads('en', '高兴', 8);
+    expect(glad.some((w) => w === 'happy' || w === 'glad'), glad.join(' ')).toBe(true);
+  });
   it('gives a row per word and nothing for nothing', async () => {
     const e = await loadLang('es');
     const all = e.search!('run', 60).map((x) => x.head);
