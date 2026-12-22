@@ -40,6 +40,8 @@ export function glossFor(dict: Dictionary, word: string, syllables: string[], ar
 
 export interface SaveWordInput {
   word: string;
+  /** The word's entries, when the card was opened for one of several words spelled so; else all the dictionary has. */
+  entries?: DictEntry[];
   /** Numbered pinyin as read on screen, one syllable per character. */
   syllables: string[];
   around?: { prev?: string; next?: string };
@@ -51,7 +53,7 @@ export interface SaveWordInput {
 
 /** The new flashcard for a word. */
 export function vocabItemFor(dict: Dictionary, input: SaveWordInput): VocabItem {
-  const entries = dict.lookup(input.word);
+  const entries = input.entries ?? dict.lookup(input.word);
   const own = headwordsFor(dict, input.word, entries, input.syllables);
   // The spelling is the one of the sense the neighbors settle, as the meaning is (诗云 云, not 雲). The card's id stays as it was.
   const settled = headwordsFor(dict, input.word, entriesForReading(entries, input.syllables, input.word, input.around), input.syllables);

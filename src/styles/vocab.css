@@ -54,6 +54,8 @@
 .voc-saved > .voc-list:empty + .voc-dict { margin-top: 0; }
 .voc-dict-title { margin: 0 0 var(--space-1); }
 .voc-dict-note { margin: var(--space-3) 0; }
+/* Two words with one simplified spelling (面 and 麵), told apart. */
+.voc-dict-apart { font-size: 17px; }
 .voc-dict-more { margin-top: var(--space-4); }
 
 .voc-empty { padding: var(--space-5) 0; }

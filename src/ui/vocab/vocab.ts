@@ -1,6 +1,8 @@
 // Vocabulary screen: saved words, search/sort, exports, backup, and the known-words panel.
 import '../../styles/vocab.css';
-import type { AppContext, MountFn, Settings, VocabItem } from '../../types';
+import type { AppContext, DictEntry, MountFn, Settings, VocabItem } from '../../types';
+import type { WordEntry } from '../../lang/types';
+import { entryOfSaved } from '../../lang/words';
 import { h, clear } from '../dom';
 import { animatePengu, penguEl } from '../pengu';
 import { icon } from '../icons';
@@ -98,7 +100,8 @@ export const mount: MountFn = (root, _params, ctx) => {
     // On a tablet or phone the keyboard covers what was found.
     onkeydown: (e: Event) => {
       const k = e as KeyboardEvent;
-      if (k.key === 'Enter' && !k.isComposing && matchMedia('(pointer: coarse)').matches) search.blur();
+      // (Safari ends a Chinese or Japanese keyboard's word with an Enter that is no longer composing: 229.)
+      if (k.key === 'Enter' && !k.isComposing && k.keyCode !== 229 && matchMedia('(pointer: coarse)').matches) search.blur();
     },
   });
   const sortSel = h('select', { class: 'select voc-sort', 'aria-label': tt('Sort'), onchange: () => {
@@ -121,7 +124,7 @@ export const mount: MountFn = (root, _params, ctx) => {
 
   const list = h('div.voc-list', { role: 'list' });
   const count = h('div.voc-count.muted', { 'aria-live': 'polite' });
-  const inDict = createDictResults(ctx, (spellings) => items.some((it) => spellings.includes(it.simp) || (!!it.trad && spellings.includes(it.trad))));
+  const inDict = createDictResults(ctx, (e) => ('trad' in e ? items.some((it) => it.simp === e.simp && (it.trad || it.simp) === e.trad) : !!e.key && byId.has(e.key)));
 
   // ------------------------------------------------------------- list ---
   function shown(): VocabItem[] { return filterAndSort(items, query, sort); }
@@ -242,9 +245,17 @@ export const mount: MountFn = (root, _params, ctx) => {
     return el;
   }
 
+  /** The dictionary's entry for a word saved from it, with no sentence to say which word of that spelling it is. */
+  function entryOf(it: VocabItem): DictEntry | WordEntry | undefined {
+    if (it.context?.sentence) return undefined;
+    const engine = activeEngine();
+    if (engine) return entryOfSaved(engine, it);
+    return ctx.dictSync()?.lookup(it.simp).find((e) => e.simp === it.simp && e.trad === it.trad && e.pinyin.toLowerCase() === it.pinyin.toLowerCase());
+  }
+
   function openPopup(it: VocabItem, anchorEl: HTMLElement): void {
     try {
-      openWordPopup({ ctx, word: it.simp, anchor: anchorEl.getBoundingClientRect(), context: it.context });
+      openWordPopup({ ctx, word: it.simp, entry: entryOf(it), anchor: anchorEl.getBoundingClientRect(), context: it.context });
     } catch (e) {
       console.error(e);
       ctx.toast(tt('Could not open the word card.'));
@@ -462,7 +473,7 @@ export const mount: MountFn = (root, _params, ctx) => {
     // The first list is simply there; later ones show what changed.
     renderList(listed);
     listed = true;
-    inDict.redraw();
+    inDict.savedChanged();
     renderKnown();
     // With nothing saved yet, open on what was looked up (unless a tab was chosen before).
     if (!items.length && !savedTab()) setTab('lookups');

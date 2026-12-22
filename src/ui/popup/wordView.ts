@@ -71,7 +71,13 @@ export function mountWordView(
 
   // ---- helpers over the dictionary
 
-  const entriesFor = (word: string): DictEntry[] => dict.lookup(word);
+  const entriesFor = (word: string): DictEntry[] => {
+    const all = dict.lookup(word);
+    const { entry } = o;
+    // Opened for one of the words spelled so (面 "noodles", 麵, not 面 "face"): that one's rows.
+    const own = entry && 'trad' in entry && word === o.word ? all.filter((e) => e.trad === entry.trad && e.simp === entry.simp) : [];
+    return own.length ? own : all;
+  };
 
   /** The book's own entry for a word (names and terms the dictionary lacks), when the reader passed a lexicon. */
   const bookEntry = (word: string) => {
@@ -330,7 +336,7 @@ export function mountWordView(
       return;
     }
     await store.vocab.put(vocabItemFor(dict, {
-      word: v.word, syllables: contextSyllables(v), around: aroundOf(v), bookGloss: bookEntry(v.word)?.gloss, context: o.context,
+      word: v.word, entries, syllables: contextSyllables(v), around: aroundOf(v), bookGloss: bookEntry(v.word)?.gloss, context: o.context,
     }));
     // Its star goes to Vocabulary in the top bar, where saved words wait (fly.ts; nothing where the bar is hidden, as in the reader).
     flyToVocab(host.content.querySelector('.pp-save'));

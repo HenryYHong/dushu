@@ -55,10 +55,11 @@ export function fromRomaji(s: string): string | null {
   let r = s.toLowerCase().normalize('NFD').replace(/([aeiou])[\u0302\u0304]/g, (_, v: string) => v + (v === 'o' ? 'u' : v)).normalize('NFC').replace(/[\s-]/g, '');
   let out = '';
   while (r) {
-    // ん: before a consonant, at the end, or marked off with an apostrophe (kin'en).
+    // ん: before a consonant, at the end, or marked off with an apostrophe (kin'en); m before b, m and p (shimbun, sempai).
+    if (/^m[bmp]/.test(r)) { out += 'ん'; r = r.slice(1); continue; }
     if (/^n(?:'|$|[^aeiouy'])/.test(r)) { out += 'ん'; r = r.slice(r[1] === "'" ? 2 : 1); continue; }
     // A doubled consonant: っ (kitte, matcha).
-    if (/^(?:([bcdfghjkmpqrstvwyz])\1|tch)/.test(r)) { out += 'っ'; r = r.slice(1); continue; }
+    if (/^(?:([bcdfghjkpqrstvwyz])\1|tch)/.test(r)) { out += 'っ'; r = r.slice(1); continue; }
     const n = [3, 2, 1].find((k) => r.length >= k && ROMAJI[r.slice(0, k)]);
     if (!n) return null;
     out += ROMAJI[r.slice(0, n)];
@@ -78,6 +79,12 @@ export function foldReading(s: string): string {
   }
   return out;
 }
+
+/** A reading with every long vowel one way: コーヒー, こおひい and こうひい are alike. */
+export const longVowels = (s: string): string => foldReading(s).replace(/([おこそとのほもよろをごぞどぼぽょ])う/g, '$1お');
+/** A reading without its long vowels, for one typed without them (ohayo, arigato). */
+export const shortVowels = (s: string): string => longVowels(s).replace(/([おこそとのほもよろをごぞどぼぽょ])お+/g, '$1')
+  .replace(/([うくすつぬふむゆるぐずづぶぷゅ])う+/g, '$1');
 
 const VOWEL_ROWS: [string, string][] = [
   ['あかさたなはまやらわがざだばぱぁゃゎ', 'あ'],

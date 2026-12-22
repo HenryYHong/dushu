@@ -4,6 +4,12 @@ import type { DictEntry } from '../types';
 import { hasHan } from './text';
 import { numberedToMarked } from './pinyin';
 
+// ---------------------------------------------------------------- query ---
+
+/** What was typed, without the marks around it ("¿qué tal?", "hello!"), and no longer than any word is. */
+export const cleanQuery = (query: string): string => query.slice(0, 200).normalize('NFC').replace(/[’‘ʼ]/g, "'").replace(/\s+/g, ' ')
+  .replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '').slice(0, 100);
+
 // ------------------------------------------------------------- meanings ---
 
 /** A meaning as typed, ready to be looked for in glosses. */
@@ -14,20 +20,39 @@ export interface GlossQuery {
   verb: boolean;
   /** Finds it as whole words (Chinese meanings have no spaces: anywhere). */
   re: RegExp;
+  /** A word that is in half of all glosses (to, of, in), or one letter: only a gloss that is nothing else will do. */
+  whole: boolean;
+  /** Its longest word as glosses may have it. A gloss with none of them cannot match, and asking that is quick. */
+  probes: readonly string[];
 }
 
 const bare = (s: string): string => s.replace(/^(?:to be|to|an|a|the)\s+/, '');
+const COMMON = new Set('to the a an of in on at for with and or by as be is it one from that not into up out sth sb'.split(' '));
+export const escapeRegExp = (s: string): string => s.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
 
 export function glossQuery(query: string): GlossQuery | null {
-  const typed = query.normalize('NFC').toLowerCase().replace(/[’‘]/g, "'").replace(/\s+/g, ' ').trim();
+  const typed = cleanQuery(query).toLowerCase();
   const text = bare(typed);
-  if (!/[\p{L}\p{N}]/u.test(text)) return null;
-  const esc = text.replace(/[.*+?^${}()|[\]\\/-]/g, '\\$&');
+  if (!text) return null;
+  const esc = escapeRegExp(text);
+  const verb = /^to\s/.test(typed);
+  if (hasHan(text)) return { text, verb, whole: false, re: new RegExp(esc, 'iu'), probes: [text] };
+  const longest = text.split(' ').reduce((a, b) => (b.length > a.length ? b : a));
+  const whole = COMMON.has(text) || /^[a-z]$/.test(text);
   return {
-    text,
-    verb: /^to\s/.test(typed),
-    re: hasHan(text) ? new RegExp(esc, 'iu') : new RegExp(`(?:^|[^\\p{L}\\p{N}])${esc}(?![\\p{L}\\p{N}])`, 'iu'),
+    text, verb, whole,
+    re: whole ? new RegExp(`(?:^|[;,|\\t}] ?)(?:to )?${esc}(?=$|[;,|\\t?!]| \\()`, 'i') : new RegExp(`(?:^|[^\\p{L}\\p{N}])${esc}(?![\\p{L}\\p{N}])`, 'iu'),
+    probes: [...new Set([longest, longest.charAt(0).toUpperCase() + longest.slice(1), longest.toUpperCase()])],
   };
+}
+
+/** The same query, for a word glosses write in capitals of their own (iPhone, McDonald's): every gloss is read. */
+export const anyCapitals = (q: GlossQuery): GlossQuery => ({ ...q, probes: [''] });
+
+/** Whether a gloss, or a line of them, has what was typed. */
+export function glossHas(text: string, q: GlossQuery): boolean {
+  for (const p of q.probes) if (text.includes(p)) return q.re.test(text);
+  return false;
 }
 
 /** Without its remarks, one inside another too: "library (in a school)", "dog (Canis (lupus) familiaris)". */
@@ -45,7 +70,7 @@ function withoutRemarks(s: string): string {
 
 /** How well one gloss answers the query: 0 not at all, about 100 when it is exactly what was typed. */
 export function glossScore(gloss: string, q: GlossQuery): number {
-  if (!q.re.test(gloss)) return 0;
+  if (!glossHas(gloss, q)) return 0;
   const low = gloss.toLowerCase();
   const plain = withoutRemarks(low);
   // Only in a remark: 辣 is "hot (spicy)".
@@ -82,8 +107,8 @@ export function bestGloss(glosses: readonly string[], q: GlossQuery): { score: n
 }
 
 /** A meaning few speakers use, or only some: after the plain ones. */
-const FRINGE = /archaic|obsolete|dated|rare\b|slang|vulgar|colloquial|informal|dialect|regional|historical|poetic|literary|derogatory/i;
-const PLACE = /^\p{Lu}/u;
+export const FRINGE = /archaic|obsolete|dated|rare\b|slang|vulgar|colloquial|informal|dialect|regional|historical|poetic|literary|derogatory/i;
+export const PLACE = /^\p{Lu}/u;
 
 /** How well a word's senses answer the query, the first counting more and one marked rare, old or local less. */
 export function bestSense(senses: readonly { glosses: readonly string[]; notes?: readonly string[] }[], q: GlossQuery): number {
@@ -129,7 +154,8 @@ function pinyinQuery(query: string): PinyinQuery | null {
 }
 
 function pinyinScore(e: DictEntry, q: PinyinQuery): number {
-  if (e.pinyin.charAt(0).toLowerCase() !== q.key.charAt(0)) return 0;
+  // Its first letter, capital or not.
+  if ((e.pinyin.charCodeAt(0) | 32) !== q.key.charCodeAt(0)) return 0;
   const syllables = e.pinyin.toLowerCase().split(' ');
   const plain = syllables.map((s) => s.replace(/[^a-zü]/g, '').replace(/ü/g, 'v'));
   let whole = plain.join('');
@@ -149,35 +175,34 @@ function pinyinScore(e: DictEntry, q: PinyinQuery): number {
   return toned === q.toned ? 110 : 45;
 }
 
+/** An entry's senses with the one that was searched for first (silver: argent "silver", not "money"), for its row, card and flashcard. */
+export function searchedSense<S extends { glosses: readonly string[]; notes?: readonly string[] }>(senses: readonly S[], q: GlossQuery): S[] {
+  if (senses.length < 2 || !senses.slice(1).some((s) => s.glosses.some((g) => glossHas(g, q)))) return [...senses];
+  const scores = senses.map((s) => bestSense([s], q));
+  const at = scores.indexOf(Math.max(...scores));
+  if (at < 1 || scores[at] < 80 || scores[0] >= 80) return [...senses];
+  return [senses[at], ...senses.filter((_, i) => i !== at)];
+}
+
 /** An entry that only points elsewhere, or a surname: after the words themselves. */
 const POINTER = /^(?:\([^)]*\) ?)?(?:surname |(?:old |archaic |erhua |Japanese |ancient )?variant of |same as |used in )/;
 const SEE = /^see /;
 
+/** The most that how common a word is can add to its score (below). */
+const COMMON_MOST = 50;
+
+/** The rows worth ranking: those that how common they are could still bring into the first `limit`. */
+function contenders<T extends { score: number }>(found: T[], limit: number, most: number): T[] {
+  if (found.length <= limit * 2) return found;
+  const cut = found.map((f) => f.score).sort((a, b) => b - a)[limit] - most;
+  return found.filter((f) => f.score >= cut);
+}
+
 export function searchChinese(src: ChineseRows, query: string, limit = 60): DictEntry[] {
-  const typed = query.normalize('NFC').trim();
+  const typed = cleanQuery(query);
   if (!typed) return [];
-  const han = hasHan(typed);
-  const simp = han ? src.toSimplified(typed) : '';
-  const gloss = han ? null : glossQuery(typed);
-  const pinyin = han ? null : pinyinQuery(typed);
-  if (!han && !gloss && !pinyin) return [];
-  const found: { e: DictEntry; score: number }[] = [];
-  for (const [key, list] of src.rows) {
-    if (han && !key.includes(simp) && !key.includes(typed)) continue;
-    for (const e of list) {
-      if (e.simp !== key) continue;
-      let score = 0;
-      if (han) {
-        const extra = Math.min(e.simp.length - simp.length, 8);
-        if (e.simp === simp || e.trad === typed) score = 200;
-        else score = (e.simp.startsWith(simp) || e.trad.startsWith(typed) ? 60 : 30) - 3 * extra;
-      } else {
-        if (gloss) score = bestGloss(e.defs, gloss).score;
-        if (pinyin) score = Math.max(score, pinyinScore(e, pinyin));
-      }
-      if (score > 0) found.push({ e, score });
-    }
-  }
+  let found = hasHan(typed) ? byCharacters(src, typed) : byReadingOrMeaning(src, typed);
+  found = contenders(found, limit, COMMON_MOST + 24);
   for (const f of found) {
     f.score += Math.min(36, 6 * Math.log10(1 + src.freq(f.e.simp)));
     const level = src.level(f.e);
@@ -189,16 +214,64 @@ export function searchChinese(src: ChineseRows, query: string, limit = 60): Dict
     else if (SEE.test(first)) f.score -= 10;
   }
   found.sort((a, b) => b.score - a.score);
-  // One row for a word and reading (台, 臺 and 檯 are three rows of the dictionary).
   const seen = new Set<string>();
   const out: DictEntry[] = [];
   for (const { e } of found) {
-    // Nor two rows that differ only in how a tone changes (请等一下 qǐng, qíng).
-    const ids = [`${e.simp} ${e.pinyin.toLowerCase()}`, `${e.simp} ${e.defs[0]}`];
-    if (ids.some((id) => seen.has(id))) continue;
+    // One row for a word: 面 "face" and 麵 "noodles" are two, a variant's spelling and a changed tone (请等一下 qǐng, qíng) are not.
+    const pinyin = e.pinyin.toLowerCase();
+    const ids = [`${e.simp} ${e.trad} ${pinyin}`, `${e.simp} ${e.defs[0]}`];
+    const reading = `${e.simp} ${pinyin}`;
+    if (ids.some((id) => seen.has(id)) || (seen.has(reading) && POINTER.test(e.defs[0] ?? ''))) continue;
     for (const id of ids) seen.add(id);
+    seen.add(reading);
     out.push(e);
     if (out.length >= limit) break;
   }
   return out;
+}
+
+interface Found { e: DictEntry; score: number }
+
+function byCharacters(src: ChineseRows, query: string): Found[] {
+  // T恤 and 卡拉OK, typed in small letters.
+  const small = /[a-z]/i.test(query);
+  const low = (s: string): string => (small ? s.toLowerCase() : s);
+  const typed = low(query);
+  const simp = low(src.toSimplified(query));
+  const found: Found[] = [];
+  for (const [key, list] of src.rows) {
+    // (A traditional spelling the converter takes elsewhere is found by itself.)
+    if (!low(key).includes(simp) && !(typed !== simp && list.some((e) => low(e.trad).includes(typed)))) continue;
+    for (const e of list) {
+      if (e.simp !== key) continue;
+      const s = low(e.simp);
+      const t = low(e.trad);
+      const extra = Math.min(s.length - simp.length, 8);
+      let score: number;
+      // Typed in traditional, the word written so leads: 麵 "noodles" before 面 "face", which only shares its simplified form.
+      if (t === typed) score = 220;
+      else if (s === simp) score = typed === simp ? 200 : 60;
+      else score = (s.startsWith(simp) ? 60 : 30) - 3 * extra;
+      found.push({ e, score });
+    }
+  }
+  return found;
+}
+
+function byReadingOrMeaning(src: ChineseRows, query: string): Found[] {
+  const pinyin = pinyinQuery(query);
+  const read = (gloss: GlossQuery | null): Found[] => {
+    const found: Found[] = [];
+    for (const [key, list] of src.rows) {
+      for (const e of list) {
+        if (e.simp !== key) continue;
+        const score = Math.max(gloss ? bestGloss(e.defs, gloss).score : 0, pinyin ? pinyinScore(e, pinyin) : 0);
+        if (score > 0) found.push({ e, score });
+      }
+    }
+    return found;
+  };
+  const gloss = glossQuery(query);
+  const found = read(gloss);
+  return found.length || !gloss || gloss.whole ? found : read(anyCapitals(gloss));
 }

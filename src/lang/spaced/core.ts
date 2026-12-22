@@ -7,7 +7,7 @@
 // follows the cut names a key to try (what precedes the cut plus what the rule removed). Spanish has 600,000 forms; this
 // keeps them in 0.15 MB and a few thousand short arrays.
 import { fetchDataBytes } from '../../core/dataFetch';
-import { bestSense, glossQuery, glossScore } from '../../core/dictSearch';
+import { FRINGE, PLACE, anyCapitals, bestSense, cleanQuery, escapeRegExp, searchedSense, glossHas, glossQuery, glossScore, type GlossQuery } from '../../core/dictSearch';
 import type { Token } from '../../types';
 import type { LangEngine, LangId, Sense, WordEntry, WordLookup } from '../types';
 import { CONTEXT_MARGIN, type ContextChoice, type ContextQuery, type ContextReading, type ContextRule, type ContextWord } from './context';
@@ -608,6 +608,28 @@ const MAX_PHRASE = 4;
  * not through another form of the verb: the builder marks the phrases books have as often word for word ("passer la main"
  * is "to step down", but "Il se passa la main sur le visage", Madame Bovary).
  */
+/**
+ * A word this common, typed as it is spelled, is what is wanted before a word that means it in English (fast: "almost"); a rarer
+ * one is not (French rain, "a raised border on a field", before pluie).
+ */
+const EVERYDAY_RANK = 2000;
+
+/** An article typed before a word (das Haus, l'eau), in the languages a learner learns nouns with it. */
+const ARTICLE: Partial<Record<LangId, RegExp>> = {
+  en: /^(?:the|an?)\s+(?=\S)/i,
+  es: /^(?:el|la|los|las|una?|unos|unas)\s+(?=\S)/i,
+  fr: /^(?:(?:le|la|les|une?|des|du)\s+|[ld]'\s?)(?=\S)/i,
+  de: /^(?:der|die|das|den|dem|des|eine?|einen|einem|einer|eines)\s+(?=\S)/i,
+  it: /^(?:(?:il|lo|la|i|gli|le|uno?|una)\s+|(?:l|un)'\s?)(?=\S)/i,
+  pt: /^(?:os?|as?|ums?|uma|uns|umas)\s+(?=\S)/i,
+};
+
+/** A sense of a trade: never the everyday one. */
+const TRADE = /comput|philatel|physics|chemistry|physiolog|geometry|mathematics|heraldry|metrology|entomology|martial arts|video game|technical|jargon/i;
+
+/** A phrase as it is written: its key has a space after an elision (à l' heure), which is how segment() cuts it. */
+const phraseText = (key: string): string => key.replace(/' /g, "'");
+
 interface Phrase { key: string; hint: string; senses: string; spelled?: boolean }
 
 /**
@@ -2501,6 +2523,10 @@ export class SpacedEngine implements LangEngine {
       if (tok) named = !!tok.name;
     } else {
       known = undefined;
+      // A fixed phrase by itself, as a search finds it and a card keeps it.
+      const named = this.phraseNamed(surface);
+      const phrase = named && this.phraseEntry(named);
+      if (phrase) return { surface, key: phrase.head, entries: [phrase] };
       const lead = this.splitLeadingElision(surface);
       if (lead) return lead;
       a = this.analyze(surface, false);
@@ -2615,6 +2641,25 @@ export class SpacedEngine implements LangEngine {
   }
 
   /**
+   * A word's senses with its everyday one first, which its short meaning names (hint.tsv: argent "money", stazione "station",
+   * billig "cheap"): the dictionary's order is often by age ("silver", "position, posture", "appropriate"). Only when the first
+   * sense does not say it already, and never for a sense of a trade, a place or old books.
+   */
+  private everyday(senses: Sense[], e: number): Sense[] {
+    const head = this.lang.id === 'en' || senses.length < 2 ? ''
+      : (this.data.hint[e] ?? '').split(/[,;…]/)[0].replace(/\s*\(.*?\)\s*/g, ' ').trim().toLowerCase();
+    if (!head) return senses;
+    const plain = (g: string): string => g.replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
+    const says = new RegExp(`(?:^|[^\\p{L}])${escapeRegExp(head.replace(/^to /, ''))}(?![\\p{L}])`, 'u');
+    if (senses[0].glosses.some((g) => says.test(plain(g)))) return senses;
+    const starts = (g: string): boolean => { const t = plain(g); return t.startsWith(head) && !/^[\p{L}-]/u.test(t.slice(head.length)); };
+    const usual = (s: Sense): boolean => !s.notes?.some((n) => FRINGE.test(n) || PLACE.test(n) || TRADE.test(n));
+    let at = senses.findIndex((s) => usual(s) && starts(s.glosses[0] ?? ''));
+    if (at < 0) at = senses.findIndex((s) => usual(s) && s.glosses.some(starts));
+    return at < 1 ? senses : [senses[at], ...senses.filter((_, i) => i !== at)];
+  }
+
+  /**
    * Entries for the candidates in order, the sections of one key merged into one entry (the leading section's senses
    * first). `reflexive`: the first entry's reflexive senses lead (acordarse "to remember" before acordar "to agree").
    */
@@ -2633,7 +2678,7 @@ export class SpacedEngine implements LangEngine {
       if (reflexive && !out.length) {
         const own = (s: Sense): boolean => !!s.notes?.some((n) => /^(?:reflexive|pronominal)/.test(n));
         senses = [...senses.filter(own), ...senses.filter((s) => !own(s))];
-      }
+      } else senses = this.everyday(senses, c.e);
       let entry = byKey.get(key);
       if (!entry) {
         entry = { head: d.head[c.e], senses: [], source: 'Wiktionary' };
@@ -2661,51 +2706,80 @@ export class SpacedEngine implements LangEngine {
     return out.filter((e) => e.senses.length);
   }
 
+  private byText?: Map<string, Phrase>;
+  /** The fixed phrase written so (por favor, à l'heure), when looked up by itself. */
+  private phraseNamed(surface: string): Phrase | undefined {
+    if (!/[\s'’ʼ]/.test(surface)) return undefined;
+    this.byText ??= new Map([...this.data.phrases.values()].map((p) => [phraseText(p.key), p]));
+    return this.byText.get(this.fold(surface.trim()).toLowerCase().replace(/\s+/g, ' ').replace(/' /g, "'"));
+  }
+
+  private phraseEntry(p: Phrase): WordEntry | undefined {
+    const senses = this.data.sensesOf(p.senses, 'phrase');
+    if (!senses.length && p.hint) senses.push({ pos: posLabel('phrase'), glosses: [p.hint] });
+    return senses.length ? { head: phraseText(p.key), senses, source: 'Wiktionary', key: phraseText(p.key) } : undefined;
+  }
+
   /** What a learner types: a word (accents or not), its start, a form of it, a fixed phrase, or a meaning. Best first. */
   search(query: string, limit = 60): WordEntry[] {
+    const text = cleanQuery(query);
+    const gloss = glossQuery(text);
+    if (!gloss) return [];
+    const found = this.searchFor(text, gloss, limit);
+    return found.length || gloss.whole ? found : this.searchFor(text, anyCapitals(gloss), limit);
+  }
+
+  private searchFor(text: string, gloss: GlossQuery, limit: number): WordEntry[] {
     const d = this.data;
-    const gloss = glossQuery(query);
-    const typed = stripAccents(foldKey(this.lang, query)).toLowerCase().replace(/\s+/g, ' ').trim();
-    if (!gloss || !typed) return [];
-    const best = new Map<string, { score: number; c: Cand }>();
-    const put = (c: Cand, score: number): void => {
+    const flat = (s: string): string => stripAccents(foldKey(this.lang, s)).toLowerCase();
+    const word = text.replace(ARTICLE[this.lang.id] ?? /^$/, '');
+    const typed = flat(word);
+    // Typed with its accents: that word before the one without (cómo, como).
+    const accented = foldKey(this.lang, word).toLowerCase();
+    const whole = flat(text).replace(/' /g, "'");
+    const best = new Map<string, { score: number; c: Cand; meant?: boolean }>();
+    const put = (c: Cand, score: number, meant?: boolean): void => {
       const rank = d.rank[c.e];
       const s = score + (rank ? Math.max(0, 40 - 9 * Math.log10(rank)) : -12);
       const was = best.get(d.key[c.e]);
-      if (!was || was.score < s) best.set(d.key[c.e], { score: s, c });
+      if (!was || was.score < s) best.set(d.key[c.e], { score: s, c, meant });
     };
     const plain = (e: number): Cand => ({ e, desc: -1, stress: -1, penalty: 0 });
     // By its spelling: exactly, or the words it starts.
     const spelled = (key: string, folded: string): void => {
       if (!folded.startsWith(typed)) return;
       const extra = folded.length - typed.length;
+      const same = accented !== typed && key.toLowerCase() === accented ? 25 : 0;
       if (extra && typed.length < 2) return;
-      for (const e of d.byKey.get(key) ?? []) put(plain(e), extra ? 40 - 3 * Math.min(extra, 10) : d.rank[e] ? 110 : 92);
+      for (const e of d.byKey.get(key) ?? []) put(plain(e), extra ? 40 - 3 * Math.min(extra, 10) : (d.rank[e] && d.rank[e] <= EVERYDAY_RANK ? 110 : 92) + same);
     };
     for (const key of d.byKey.keys()) spelled(key, this.lang.keepCase ? key.toLowerCase() : key);
     for (const [folded, keys] of d.plainKeys()) for (const key of keys) spelled(key, folded.toLowerCase());
     // As a form of another word (went, fui, ging).
-    if (!typed.includes(' ')) for (const c of this.analyze(query.trim(), false).cands) if (!c.accent) put(c, 92 - 10 * Math.min(c.penalty, 4));
+    if (!typed.includes(' ')) for (const c of this.analyze(word, false).cands) if (!c.accent) put(c, 92 - 10 * Math.min(c.penalty, 4));
     // By its meaning.
     for (let e = 0; e < d.senses.length; e++) {
-      if (!gloss.re.test(d.senses[e])) continue;
+      if (!glossHas(d.senses[e], gloss)) continue;
       const s = bestSense(d.parseSenses(e), gloss);
       // The word's hint is its best short meaning, whatever order the dictionary has them in (stazione "station", not "position").
       const hint = d.rank[e] ? glossScore(d.hint[e], gloss) : 0;
-      if (s) put(plain(e), Math.max(s, hint > 90 ? hint : 0));
+      if (s) put(plain(e), Math.max(s, hint > 90 ? hint : 0), true);
     }
-    const rows: { score: number; entry: () => WordEntry | undefined }[] = [...best].map(([key, { score, c }]) => ({
+    const rows: { score: number; entry: () => WordEntry | undefined }[] = [...best].map(([key, { score, c, meant }]) => ({
       score,
-      entry: () => this.entriesFor([c, ...(d.byKey.get(key) ?? []).filter((e) => e !== c.e).map(plain)])[0],
+      entry: () => {
+        const [entry] = this.entriesFor([c, ...(d.byKey.get(key) ?? []).filter((e) => e !== c.e).map(plain)]);
+        return entry && { ...entry, key, senses: meant ? searchedSense(entry.senses, gloss) : entry.senses };
+      },
     }));
     for (const p of d.phrases.values()) {
-      const folded = stripAccents(p.key).toLowerCase();
-      const bySpelling = folded === typed ? 130 : folded.startsWith(`${typed} `) ? 38 : 0;
-      const senses = bySpelling || gloss.re.test(p.senses) || gloss.re.test(p.hint) ? d.sensesOf(p.senses, 'phrase') : [];
-      if (!senses.length && p.hint && (bySpelling || gloss.re.test(p.hint))) senses.push({ pos: posLabel('phrase'), glosses: [p.hint] });
-      const score = Math.max(bySpelling, bestSense(senses, gloss));
+      const folded = stripAccents(phraseText(p.key)).toLowerCase();
+      const bySpelling = folded === whole ? 130 : folded.startsWith(`${whole} `) || folded.startsWith(`${whole}'`) ? 38 : 0;
+      if (!bySpelling && !glossHas(p.senses, gloss) && !glossHas(p.hint, gloss)) continue;
+      const entry = this.phraseEntry(p);
+      const score = entry ? Math.max(bySpelling, bestSense(entry.senses, gloss)) : 0;
       // A phrase has no count of its own: as a word of middling rank, a longer one (como quiera que) as a rarer word.
-      if (score) rows.push({ score: score + 14 - 3 * (p.key.split(' ').length - 2), entry: () => ({ head: p.key, senses, source: 'Wiktionary' }) });
+      if (score) rows.push({ score: score + 14 - 3 * (p.key.split(' ').length - 2), entry: () => entry });
     }
     rows.sort((a, b) => b.score - a.score);
     return rows.slice(0, limit).map((r) => r.entry()).filter((e): e is WordEntry => !!e);

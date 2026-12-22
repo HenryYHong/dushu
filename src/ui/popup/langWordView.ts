@@ -7,7 +7,7 @@ import type { KanjiInfo, LangEngine, WordEntry, WordLookup } from '../../lang/ty
 import { lang } from '../../lang/active';
 import { levelLabel } from '../../lang/labels';
 import { glossCode, kanjiOwnMeaning, ownRareLookup, readsOwnLanguage } from '../../lang/ownDictionary';
-import { headOf, langVocabItem, safeLookup } from '../../lang/words';
+import { headOf, langVocabItem, lookupOfEntry, safeLookup } from '../../lang/words';
 import { speak, stopSpeaking, canSpeak } from '../../speech/tts';
 import { h, clear } from '../dom';
 import { icon } from '../icons';
@@ -95,7 +95,9 @@ export function mountLangWordView(
   const back = () => {
     if (stack.length > 1) { stack.pop(); show(); } else o.onBack?.();
   };
-  const lookupOf = (v: View): WordLookup => safeLookup(engine, v.word, v.token, o.context?.sentence);
+  const first = stack[0];
+  const lookupOf = (v: View): WordLookup => (v === first && o.entry && 'head' in o.entry ? lookupOfEntry(engine, o.entry)
+    : safeLookup(engine, v.word, v.token, o.context?.sentence));
 
   async function toggleSave(v: View, lu: WordLookup) {
     const existing = await store.vocab.get(lu.key);

@@ -70,26 +70,45 @@ describe('the dictionary under the search box', () => {
     expect(row.querySelector('.voc-word')!.textContent).toBe('圖書館');
     expect(row.querySelector('.voc-word')!.getAttribute('lang')).toBe('zh-Hant');
     row.click();
-    expect(popup).toHaveBeenLastCalledWith(expect.objectContaining({ word: '圖書館', reading: ['tu2', 'shu1', 'guan3'] }));
+    expect(popup).toHaveBeenLastCalledWith(expect.objectContaining({ word: '圖書館', reading: ['tu2', 'shu1', 'guan3'], entry: expect.objectContaining({ trad: '圖書館' }) }));
     row.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
     expect(popup).toHaveBeenCalledTimes(2);
   });
   it('marks a saved word, and says when nothing matches only if no saved word does either', async () => {
     const saved = new Set<string>();
-    const r = createDictResults(ctx(), (s) => s.some((w) => saved.has(w)));
+    const r = createDictResults(ctx(), (e) => 'trad' in e && saved.has(e.simp));
+    document.body.append(r.el);
     r.update('图书馆', 1);
     await wait();
     expect(r.el.textContent).not.toContain('Saved');
+    // Saved from its card: the row says so where it is, and keeps the keyboard's place.
+    const [row] = rows(r.el);
+    row.focus();
     saved.add('图书馆');
-    r.redraw();
-    await wait(20);
-    expect(rows(r.el)[0].querySelector('.chip')!.textContent).toBe('Saved');
+    r.savedChanged();
+    r.update('图书馆', 2);
+    expect(rows(r.el)[0]).toBe(row);
+    expect(document.activeElement).toBe(row);
+    expect(row.querySelector('.chip')!.textContent).toBe('Saved');
+    saved.clear();
+    r.savedChanged();
+    expect(row.querySelector('.chip')).toBeNull();
     r.update('zzz', 1);
     await wait();
     expect(r.el.textContent).toBe('');
     r.update('zzzz', 0);
     await wait();
     expect(r.el.textContent).toBe('Nothing matches "zzzz".');
+  });
+  it('tells two words with one simplified spelling apart', async () => {
+    dict = await miniDict({ cedict: [['面', '面', 'mian4', 'face'], ['麵', '面', 'mian4', 'flour; noodles'], ['貓', '猫', 'mao1', 'cat']] });
+    const r = createDictResults(ctx(), () => false);
+    r.update('面', 0);
+    await wait();
+    expect(rows(r.el).map((x) => x.textContent)).toEqual(['面miànface', '面miàn麵flour; noodles']);
+    r.update('cat', 0);
+    await wait();
+    expect(rows(r.el)[0].textContent).toBe('猫māocat');
   });
   it('says so when the dictionary could not be loaded, and an answer that comes late is not shown', async () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => {});

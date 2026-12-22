@@ -49,6 +49,31 @@ export function langVocabItem(lu: WordLookup, input: { token?: { lemma?: string 
 /** Whether a string is worth a "Looked up" row: it has a letter of some script. */
 export const hasLetters = (s: string): boolean => /\p{L}/u.test(s);
 
+/** The card of one dictionary entry: it leads, the other words spelled like it follow, and nothing is said of a form or a page. */
+export function lookupOfEntry(engine: LangEngine, entry: WordEntry): WordLookup {
+  const lu = safeLookup(engine, entry.head);
+  const same = (e: WordEntry): boolean => e.head === entry.head && (engine.id !== 'ja'
+    || ((e.reading ?? '') === (entry.reading ?? '') && e.senses.some((s) => s.glosses[0] === entry.senses[0]?.glosses[0])));
+  const out: WordLookup = {
+    surface: entry.head, key: entry.key ?? (engine.keyOf ?? engine.normalize).call(engine, entry.head),
+    entries: [entry, ...lu.entries.filter((e) => !same(e))],
+  };
+  if (lu.chars) out.chars = lu.chars;
+  if (entry.sound) out.sound = entry.sound;
+  return out;
+}
+
+/** The entry a saved word was made from, found again by its spelling, reading and meaning. */
+export function entryOfSaved(engine: LangEngine, it: Pick<VocabItem, 'id' | 'simp' | 'pinyin' | 'gloss'>): WordEntry | undefined {
+  const own = safeLookup(engine, it.simp).entries.filter((e) => e.head === it.simp && (!it.pinyin || !e.reading || e.reading === it.pinyin));
+  for (const e of own) {
+    // With the sense it was saved for first.
+    const at = e.senses.findIndex((s) => shortGlossOf([{ ...e, senses: [s] }], 120) === it.gloss);
+    if (at >= 0) return { ...e, key: it.id, senses: [e.senses[at], ...e.senses.filter((_, i) => i !== at)] };
+  }
+  return own[0] && { ...own[0], key: it.id };
+}
+
 /** The lookup of a word as the engine sees it, never throwing (a card must open even if one lookup fails). */
 export function safeLookup(engine: LangEngine, surface: string, token?: Token, sentence?: string): WordLookup {
   try {

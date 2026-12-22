@@ -34,6 +34,8 @@ export interface WordEntry {
   common?: boolean;
   /** Where it came from, for the credit line under the entry: 'JMdict', 'Wiktionary', 'name'. */
   source: string;
+  /** On a search's row (LangEngine.search): the key this word is saved and marked known under. */
+  key?: string;
   /**
    * Russian verbs: the aspect, 'pf' perfective, 'impf' imperfective, 'both' (biaspectual), when the dictionary says. The card
    * can then say "perfective; partner: брать" for взять.

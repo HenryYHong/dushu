@@ -363,7 +363,8 @@ const touchApple = (): boolean => typeof navigator !== 'undefined'
  * tap: a text of nothing ends at once, and nothing is heard.
  */
 export function primeSpeech(): void {
-  if (!touchApple() || !canSpeak() || speechSynthesis.speaking) return;
+  // Not over a voice that is reading or paused: this device's, the Mac's or the account's.
+  if (!touchApple() || !canSpeak() || nativeCtl || speechSynthesis.speaking || speechSynthesis.pending) return;
   try { speechSynthesis.speak(new SpeechSynthesisUtterance('')); } catch { /* the button beside the word still says it */ }
 }
 

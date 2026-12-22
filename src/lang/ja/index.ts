@@ -1,5 +1,5 @@
 import { ttx } from '../../i18n';
-import { bestSense, glossQuery } from '../../core/dictSearch';
+import { anyCapitals, bestSense, cleanQuery, glossQuery, searchedSense } from '../../core/dictSearch';
 // The Japanese engine: IPADIC morphemes (ipadic.ts) grouped into learner words (words.ts), keyed and defined by JMdict,
 // with furigana (ruby.ts) and KANJIDIC2 for the kanji. Contract: src/lang/types.ts.
 import type { RubyPart, RubySpan, Token } from '../../types';
@@ -8,7 +8,7 @@ import { Jmdict, Kanjidic, fetchBytes, gunzip, headOf, yieldToEventLoop, type En
 import { deinflect, posFits } from './deinflect';
 import { describeForms } from './forms';
 import { IPADIC_FILES, Ipadic, type IpadicFiles, type Morpheme } from './ipadic';
-import { foldReading, fromRomaji, hasKanji, isAllKana, isHiraganaCode, isKanaCode, isKanjiCode, readingVariants, shiftRow, toHiragana, toKatakana } from './kana';
+import { foldReading, fromRomaji, longVowels, shortVowels, hasKanji, isAllKana, isHiraganaCode, isKanaCode, isKanjiCode, readingVariants, shiftRow, toHiragana, toKatakana } from './kana';
 import { numberParts } from './numbers';
 import { alignRuby } from './ruby';
 import { isPosTag, isFringeSense, isMarkedSense, posText, tagNotes } from './tags';
@@ -2147,10 +2147,11 @@ class JaEngine implements LangEngine {
 
   /** What a learner types: a word in kanji or kana, its start, its reading in Latin letters (toshokan), or a meaning. Best first. */
   search(query: string, limit = 60): WordEntry[] {
-    const typed = query.normalize('NFKC').trim();
+    const typed = cleanQuery(query.normalize('NFKC'));
     if (!typed) return [];
     const jm = this.jm;
     const best = new Map<number, { score: number; form: string }>();
+    const gloss = glossQuery(typed);
     const put = (id: number, score: number, form = ''): void => {
       const was = best.get(id);
       if (!was || was.score < score) best.set(id, { score, form });
@@ -2180,14 +2181,22 @@ class JaEngine implements LangEngine {
         spelled(toKatakana(kana), 92);
         // づ and ぢ are said, and typed, as ず and じ (tsuzuku: つづく).
         if (/[ずじ]/.test(kana)) spelled(kana.replace(/ず/g, 'づ').replace(/じ/g, 'ぢ'), 88);
+        for (const like of [longVowels, shortVowels]) {
+          if (best.size || kana.length < 2) break;
+          for (const [id, form] of jm.idsReadLike(kana, like)) put(id, 88, form);
+        }
         if (kana.length > 3 && !best.size) formOf(kana);
       }
-      const gloss = glossQuery(typed);
-      if (gloss && gloss.text.length > 1) {
-        for (const id of jm.idsWithText(gloss.text, 6000)) {
+      const read = (q: NonNullable<typeof gloss>): void => {
+        for (const id of jm.idsWithGloss(q, 6000)) {
           const senses = jm.entry(id).senses.map((s) => ({ glosses: s.glosses, notes: s.tags.some((t) => RARE_TAGS.has(t)) ? ['rare'] : undefined }));
-          put(id, bestSense(senses, gloss));
+          const score = bestSense(senses, q);
+          if (score) put(id, score);
         }
+      };
+      if (gloss) {
+        read(gloss);
+        if (!best.size && !gloss.whole) read(anyCapitals(gloss));
       }
     }
     const rows = [...best].filter(([, r]) => r.score > 0).map(([id, r]) => {
@@ -2202,7 +2211,8 @@ class JaEngine implements LangEngine {
     rows.sort((a, b) => b.score - a.score || length(a) - length(b) || a.e.id - b.e.id);
     return rows.slice(0, limit).map(({ e, form }) => {
       const kanji = e.kanji.findIndex((f) => f.text === form && !f.flags.includes('S'));
-      return this.toEntry({ e, score: 0, kanji, kana: e.kana.findIndex((f) => f.text === form), read: true }, form || headOf(e));
+      const entry = this.toEntry({ e, score: 0, kanji, kana: e.kana.findIndex((f) => f.text === form), read: true }, form || headOf(e));
+      return { ...entry, key: headOf(e), senses: gloss && !form ? searchedSense(entry.senses, gloss) : entry.senses };
     });
   }
 

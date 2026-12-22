@@ -1,6 +1,7 @@
 // Word and phrase popups. One is open at a time; opening one closes the other. Contract: ARCHITECTURE.md §5.2.
 import '../../styles/popup.css';
-import type { AppContext, Lexicon, Token } from '../../types';
+import type { AppContext, DictEntry, Lexicon, Token } from '../../types';
+import type { WordEntry } from '../../lang/types';
 import { activeEngine } from '../../lang/active';
 import { mountLangWordView } from './langWordView';
 import { h } from '../dom';
@@ -21,6 +22,11 @@ export interface WordPopupOptions {
   reading?: string[];
   /** Another language: the token as cut on the page (its lemma and reading). */
   token?: Token;
+  /**
+   * The dictionary entry the card is for, when it was opened from the dictionary and not from a page (ui/vocab/dictResults.ts): it
+   * leads, and it is what the star saves. A spelling alone is often another word too (vino: wine, or a form of venir; 面: 麵).
+   */
+  entry?: DictEntry | WordEntry;
   /** Viewport rect of the word; the popup positions itself above/below and stays on screen. */
   anchor: DOMRect;
   context?: WordContext;

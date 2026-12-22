@@ -1953,6 +1953,13 @@ Empty state explains what the app does in two sentences.
   with it, "station wagon"; first meanings over later ones; whole reading over the start of one) plus how common the word is (corpus
   count or rank, HSK or JLPT level). Pinyin with or without tones, spaces or ü; Japanese also in Latin letters (`fromRomaji`); forms
   of a word (comiendo, 食べました) and fixed phrases (sin embargo) too. A search waits 160 ms after the last key.
+  A row carries its own entry (`WordPopupOptions.entry`; `WordEntry.key` for the other languages): the card leads with it and the star
+  saves it, since the spelling alone is often another word (vino is also a form of venir; 面 is 面 and 麵). `lookupOfEntry` and
+  `entryOfSaved` (`lang/words.ts`) make that card from a row and from a saved word. A fixed phrase is its own word, under its own key.
+  The sense that was searched for leads (`searchedSense`).
+- A word's everyday meaning first (`everyday` in `lang/spaced/core.ts`): when the short meaning in the hint file names a later sense
+  (argent "money", stazione "station"), that sense leads the card and the flashcard. Never a sense marked as a trade's, a region's or old,
+  and not when the first sense says it already.
 - Review can take back its last answer (Undo, U: `store.undoReview` puts the old schedule back and deletes the log entry, unless the word
   changed since) and drop a word (I know this word, K: known, and its flashcard removed). The bar is drawn from the right answers still
   needed, with "{n} to see again" beside it; at the end the focus goes to the summary's title.

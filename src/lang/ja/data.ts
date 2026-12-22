@@ -12,6 +12,9 @@
 //   "k0,2;r1" (the sense applies only to those kanji and kana forms).
 // kanji.tsv.gz: kanji \t strokes \t grade \t old JLPT level \t frequency rank \t on \t kun \t nanori \t meanings ("|").
 
+import { escapeRegExp, type GlossQuery } from '../../core/dictSearch';
+import { isAllKana } from './kana';
+
 export interface Form {
   text: string;
   common: boolean;
@@ -215,25 +218,46 @@ export class Jmdict {
   }
 
   /**
-   * Entry ids whose line has `text` as whole words in its meanings. The file is one string, so this is a plain search of it
-   * (about 10 ms); `limit` stops at a word that is in thousands of them.
+   * Entry ids whose meanings may have what was typed (the caller reads them to be sure). The file is one string, so this is a
+   * plain search of it for the query's longest word (about 10 ms); `limit` stops at a word that is in thousands of them.
    */
-  idsWithText(text: string, limit: number): number[] {
+  idsWithGloss(q: GlossQuery, limit: number): number[] {
     const out: number[] = [];
-    const letter = /[\p{L}\p{N}]/u;
-    for (const t of new Set([text, text.charAt(0).toUpperCase() + text.slice(1)])) {
-      for (let i = this.text.indexOf(t); i >= 0 && out.length < limit; i = this.text.indexOf(t, i + 1)) {
-        if (letter.test(this.text.charAt(i - 1)) || letter.test(this.text.charAt(i + t.length))) continue;
-        let lo = 0;
-        let hi = this.count - 1;
-        while (lo < hi) {
-          const mid = (lo + hi + 1) >> 1;
-          if (this.starts[mid] <= i) lo = mid; else hi = mid - 1;
+    const add = (i: number): void => {
+      let lo = 0;
+      let hi = this.count - 1;
+      while (lo < hi) {
+        const mid = (lo + hi + 1) >> 1;
+        if (this.starts[mid] <= i) lo = mid; else hi = mid - 1;
+      }
+      if (out[out.length - 1] !== lo) out.push(lo);
+    };
+    if (q.whole || q.probes[0] === '') {
+      // "to": only as a gloss of its own; or capitals the query's word is not known to have (iPhone).
+      const re = new RegExp(q.whole ? `[\\x1f|](?:to )?${escapeRegExp(q.text)}(?=[|\\x1f\\t\\n;,]| \\()` : escapeRegExp(q.text), 'gi');
+      for (let m = re.exec(this.text); m && out.length < limit; m = re.exec(this.text)) add(m.index + 1);
+    } else {
+      const letter = /[\p{L}\p{N}]/u;
+      for (const t of q.probes) {
+        for (let i = this.text.indexOf(t); i >= 0 && out.length < limit; i = this.text.indexOf(t, i + 1)) {
+          if (!letter.test(this.text.charAt(i - 1)) && !letter.test(this.text.charAt(i + t.length))) add(i);
         }
-        if (out[out.length - 1] !== lo) out.push(lo);
       }
     }
     return [...new Set(out)];
+  }
+
+  /** Entry ids by a reading typed with its long vowels as vowels (koohii, ōkii) or without them (ohayo): コーヒー, 大きい. */
+  idsReadLike(kana: string, how: (s: string) => string): [number, string][] {
+    const want = how(kana);
+    const first = kana.charCodeAt(0);
+    const out: [number, string][] = [];
+    for (const form of this.index.keys()) {
+      const c = form.charCodeAt(0);
+      if ((c !== first && c - 0x60 !== first) || form.length > want.length * 2 + 1 || !isAllKana(form) || how(form) !== want) continue;
+      for (const id of this.ids(form)) out.push([id, form]);
+    }
+    return out;
   }
 
   /** Entry ids on the JLPT list of `level` (1 = N5). */

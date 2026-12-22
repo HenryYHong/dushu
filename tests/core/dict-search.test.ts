@@ -29,6 +29,21 @@ describe('glossScore', () => {
     expect(glossQuery('…')).toBeNull();
     expect(glossQuery('a+b (c')).not.toBeNull();
   });
+  it('takes hyphens, marks around the words, a very long paste, and any capitals', () => {
+    expect(s('e-mail; email', 'e-mail')).toBeGreaterThan(90);
+    expect(s('hello; hi', 'hello!')).toBe(100);
+    expect(s('United States of America', 'united states')).toBeGreaterThan(0);
+    expect(s('DNA', 'dna')).toBe(100);
+    expect(glossQuery('水'.repeat(20000))!.text).toHaveLength(100);
+    expect(glossQuery('x '.repeat(20000))).not.toBeNull();
+    for (const c of '-.*+?^${}()|[]\\/') expect(() => glossQuery(`a${c}b`)).not.toThrow();
+  });
+  it('takes a word that is in half of all meanings only as a meaning of its own', () => {
+    expect(s('to; towards; at', 'to')).toBeGreaterThan(90);
+    expect(s('to eat', 'to')).toBe(0);
+    expect(s('to be', 'be')).toBeGreaterThan(90);
+    expect(s('the other day', 'the')).toBe(0);
+  });
 });
 
 describe('Chinese', () => {
@@ -61,9 +76,33 @@ describe('Chinese', () => {
     expect(tushu).toContain('图书馆');
     expect(new Set((await dictP).search!('行', 4).slice(0, 2).map((e) => e.pinyin))).toEqual(new Set(['xing2', 'hang2']));
   });
+  it('finds a word typed in traditional before one that only shares its simplified spelling, and lists both', async () => {
+    const d = await dictP;
+    for (const w of ['麵', '錶', '鬆', '製', '週', '準']) expect(d.search!(w, 5)[0].trad, w).toBe(w);
+    expect(new Set(d.search!('mian', 30).filter((e) => e.simp === '面').map((e) => e.trad))).toEqual(new Set(['面', '麵']));
+  });
+  it('finds words with letters in them typed small, with a hyphen, or with marks around them', async () => {
+    expect((await words('t恤'))[0]).toBe('T恤');
+    expect((await words('卡拉ok'))[0]).toBe('卡拉OK');
+    expect(await words('T-shirt')).toContain('T恤');
+    expect((await words('ni hao!'))[0]).toBe('你好');
+    expect((await words('thank you!'))[0]).toBe('谢谢');
+  });
+  it('saves the word of the row, not another spelled and read the same', async () => {
+    const d = await dictP;
+    const { vocabItemFor } = await import('../../src/ui/popup/saveWord');
+    for (const [q, trad, gloss] of [['noodles', '麵', /noodles/], ['week', '週', /week/], ['typhoon', '颱風', /typhoon/], ['valley', '谷', /valley/], ['queen', '后', /empress|queen/]] as const) {
+      const e = d.search!(q, 12).find((x) => x.trad === trad)!;
+      expect(e, q).toBeTruthy();
+      const own = d.lookup(e.simp).filter((x) => x.trad === e.trad && x.simp === e.simp);
+      const item = vocabItemFor(d, { word: e.simp, entries: own, syllables: e.pinyin.split(' ') });
+      expect(item.trad, q).toBe(trad);
+      expect(item.gloss, q).toMatch(gloss);
+    }
+  });
   it('gives each word and reading once, no more than asked, and nothing for nothing', async () => {
     const d = await dictP;
-    const ids = d.search!('ma', 60).map((e) => `${e.simp} ${e.pinyin}`);
+    const ids = d.search!('ma', 60).map((e) => `${e.simp} ${e.trad} ${e.pinyin}`);
     expect(new Set(ids).size).toBe(ids.length);
     expect(d.search!('water', 5)).toHaveLength(5);
     for (const q of ['', '   ', '…', 'qqqqq']) expect(d.search!(q)).toEqual([]);
