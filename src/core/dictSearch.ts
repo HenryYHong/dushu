@@ -37,11 +37,13 @@ export function glossQuery(query: string): GlossQuery | null {
   const esc = escapeRegExp(text);
   const verb = /^to\s/.test(typed);
   if (hasHan(text)) return { text, verb, whole: false, re: new RegExp(esc, 'iu'), probes: [text] };
-  const longest = text.split(' ').reduce((a, b) => (b.length > a.length ? b : a));
+  // A hyphen is a matter of taste: e-mail, email; X-ray, X ray.
+  const loose = esc.replace(/(?<=[\p{L}\p{N}])-(?=[\p{L}\p{N}])/gu, '[- ]?');
+  const longest = text.split(/[ -]/).reduce((a, b) => (b.length > a.length ? b : a));
   const whole = COMMON.has(text) || /^[a-z]$/.test(text);
   return {
     text, verb, whole,
-    re: whole ? new RegExp(`(?:^|[;,|\\t}] ?)(?:to )?${esc}(?=$|[;,|\\t?!]| \\()`, 'i') : new RegExp(`(?:^|[^\\p{L}\\p{N}])${esc}(?![\\p{L}\\p{N}])`, 'iu'),
+    re: whole ? new RegExp(`(?:^|[;,|\\t}] ?)(?:to )?${esc}(?=$|[;,|\\t?!]| \\()`, 'i') : new RegExp(`(?:^|[^\\p{L}\\p{N}])${loose}(?![\\p{L}\\p{N}])`, 'iu'),
     probes: [...new Set([longest, longest.charAt(0).toUpperCase() + longest.slice(1), longest.toUpperCase()])],
   };
 }
@@ -76,8 +78,10 @@ export function glossScore(gloss: string, q: GlossQuery): number {
   // Only in a remark: 辣 is "hot (spicy)".
   if (!q.re.test(plain)) return low.includes(`(${q.text})`) ? 60 : 8;
   let best = 20;
+  const hyphen = q.text.includes('-') && !low.includes(q.text);
   plain.split(/[;,；，、]/).forEach((part, i) => {
-    const p = part.trim().replace(/[?!.…]+$/, '');
+    let p = part.trim().replace(/[?!.…]+$/, '');
+    if (hyphen) p = p.replace(q.re, (m) => m.replace(/[\p{L}\p{N}].*/u, q.text));
     const b = bare(p);
     let s = 0;
     // (Chinese meanings mark an adjective or adverb: happy 高兴的.)

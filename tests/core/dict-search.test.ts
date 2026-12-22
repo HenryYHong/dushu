@@ -32,6 +32,9 @@ describe('glossScore', () => {
   it('takes hyphens, marks around the words, a very long paste, and any capitals', () => {
     expect(s('e-mail; email', 'e-mail')).toBeGreaterThan(90);
     expect(s('hello; hi', 'hello!')).toBe(100);
+    expect(s('email; CL:封', 'e-mail')).toBe(100);
+    expect(s('X ray', 'x-ray')).toBeGreaterThan(90);
+    expect(s('emails', 'e-mail')).toBe(0);
     expect(s('United States of America', 'united states')).toBeGreaterThan(0);
     expect(s('DNA', 'dna')).toBe(100);
     expect(glossQuery('水'.repeat(20000))!.text).toHaveLength(100);
