@@ -479,9 +479,11 @@ class Data {
       const spelled = cols[0].startsWith('=');
       const words = (spelled ? cols[0].slice(1) : cols[0]).trim().split(/ +/);
       if (words.length < 2 || words.length > MAX_PHRASE) continue;
-      const key = words.join(' ');
-      this.phrases.set(key, { key, hint: cols[1] ?? '', senses: cols.slice(2).join('\t'), ...(spelled ? { spelled } : {}) });
-      if ((this.phraseLen.get(words[0]) ?? 0) < words.length) this.phraseLen.set(words[0], words.length);
+      const written = words.join(' ');
+      const key = written.toLowerCase();
+      this.phrases.set(key, { key, ...(key === written ? {} : { written }), hint: cols[1] ?? '', senses: cols.slice(2).join('\t'), ...(spelled ? { spelled } : {}) });
+      const lead = words[0].toLowerCase();
+      if ((this.phraseLen.get(lead) ?? 0) < words.length) this.phraseLen.set(lead, words.length);
     }
   }
 
@@ -628,9 +630,10 @@ const ARTICLE: Partial<Record<LangId, RegExp>> = {
 const TRADE = /comput|philatel|physics|chemistry|physiolog|geometry|mathematics|heraldry|metrology|entomology|martial arts|video game|technical|jargon/i;
 
 /** A phrase as it is written: its key has a space after an elision (à l' heure), which is how segment() cuts it. */
-const phraseText = (key: string): string => key.replace(/' /g, "'");
+const phraseText = (p: Phrase): string => (p.written ?? p.key).replace(/' /g, "'");
 
-interface Phrase { key: string; hint: string; senses: string; spelled?: boolean }
+/** `written`: with its capitals (ums Leben kommen); the key is folded. */
+interface Phrase { key: string; hint: string; senses: string; spelled?: boolean; written?: string }
 
 /**
  * One way a word on the page can be read: an entry, and the form it is of that entry (desc -1: the headword itself).
@@ -2573,7 +2576,7 @@ export class SpacedEngine implements LangEngine {
       const senses = d.sensesOf(phrase.senses, 'phrase');
       if (!senses.length && phrase.hint) senses.push({ pos: posLabel('phrase'), glosses: [phrase.hint] });
       if (senses.length) {
-        entries.unshift({ head: phrase.key, senses, source: 'Wiktionary' } as SpacedEntry);
+        entries.unshift({ head: phraseText(phrase), senses, source: 'Wiktionary' } as SpacedEntry);
         out.phrase = phrase.key;
         out.form = 'part';
       }
@@ -2710,14 +2713,14 @@ export class SpacedEngine implements LangEngine {
   /** The fixed phrase written so (por favor, à l'heure), when looked up by itself. */
   private phraseNamed(surface: string): Phrase | undefined {
     if (!/[\s'’ʼ]/.test(surface)) return undefined;
-    this.byText ??= new Map([...this.data.phrases.values()].map((p) => [phraseText(p.key), p]));
+    this.byText ??= new Map([...this.data.phrases.values()].map((p) => [phraseText(p).toLowerCase(), p]));
     return this.byText.get(this.fold(surface.trim()).toLowerCase().replace(/\s+/g, ' ').replace(/' /g, "'"));
   }
 
   private phraseEntry(p: Phrase): WordEntry | undefined {
     const senses = this.data.sensesOf(p.senses, 'phrase');
     if (!senses.length && p.hint) senses.push({ pos: posLabel('phrase'), glosses: [p.hint] });
-    return senses.length ? { head: phraseText(p.key), senses, source: 'Wiktionary', key: phraseText(p.key) } : undefined;
+    return senses.length ? { head: phraseText(p), senses, source: 'Wiktionary', key: phraseText(p) } : undefined;
   }
 
   /** What a learner types: a word (accents or not), its start, a form of it, a fixed phrase, or a meaning. Best first. */
@@ -2773,7 +2776,7 @@ export class SpacedEngine implements LangEngine {
       },
     }));
     for (const p of d.phrases.values()) {
-      const folded = stripAccents(phraseText(p.key)).toLowerCase();
+      const folded = stripAccents(phraseText(p)).toLowerCase();
       const bySpelling = folded === whole ? 130 : folded.startsWith(`${whole} `) || folded.startsWith(`${whole}'`) ? 38 : 0;
       if (!bySpelling && !glossHas(p.senses, gloss) && !glossHas(p.hint, gloss)) continue;
       const entry = this.phraseEntry(p);

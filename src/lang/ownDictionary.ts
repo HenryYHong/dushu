@@ -386,7 +386,8 @@ export function withOwnDictionary(engine: LangEngine): LangEngine {
       return { ...e, ...(asPage ? { reading: pageReading } : {}), senses, source: OWN_SOURCE };
     }
     // Under its own key; only a headword with no line of its own takes its likeliest word's (Portuguese "baixinha": baixo).
-    const list = table.get(key) ?? table.get(engine.normalize(e.head));
+    // A fixed phrase by itself (ums Leben kommen, à l'heure) is there as the engine cuts it, folded.
+    const list = table.get(key) ?? (/\s/.test(e.head) ? table.get(e.head.toLowerCase().replace(/'(?=\S)/g, "' ")) : undefined) ?? table.get(engine.normalize(e.head));
     if (!list?.length) return null;
     // Every part of speech the entry's meanings have (Spanish "mierda" is "nothing" as a pronoun, then the noun), in the own
     // dictionary's order, which is the word's commonest first (English "good": the adjective, though its main entry says noun).

@@ -43,7 +43,7 @@ What it writes to public/data/<id>/ (the engine in src/lang/spaced/ reads it; th
                    "entry:percent" cells (entry = line number in entries.tsv.gz, comments not counted), then how far to
                    trust the line (the treebank count plus the subtitle estimate's, see the prior writer). Percents need
                    not sum to 100: each section of a key gets the key's share, and a proper noun the line's highest.
-  phrases.tsv.gz   fixed phrases: words folded lower-case and cut as the engine cuts them ("c' est à dire"), the hint,
+  phrases.tsv.gz   fixed phrases: words as written (ums Leben kommen) and cut as the engine cuts them ("c' est à dire"), the hint,
                    then senses as in entries.tsv.gz (write_phrases).
   meta.json        build date, counts, sources and licenses.
 
@@ -2796,8 +2796,17 @@ def phrase_key(code, phrase, known):
     return ' '.join(phrase_words_of(code, phrase, known))
 
 
+def with_capitals(key, title):
+    """`key` (a phrase's words, folded and cut) with the capitals of Wiktionary's title for it: ums Leben kommen."""
+    letters = [c for c in title if not c.isspace()]
+    if ''.join(letters).lower() != key.replace(' ', ''):
+        return key
+    it = iter(letters)
+    return ''.join(c if c == ' ' else next(it) for c in key)
+
+
 def write_phrases(code, phrase_entries, word_count, top_words, known, entries, curated, out_dir):
-    """phrases.tsv.gz: `<words folded lower-case, space-separated>\t<hint>\t<sense>\t<sense>...` (senses as in
+    """phrases.tsv.gz: `<words as written, space-separated>\t<hint>\t<sense>\t<sense>...` (senses as in
     entries.tsv.gz), commonest first; the engine's findPhrases reads it. Returns how many were written.
 
     curated/<code>.json lists the phrases of common words alone that are fixed all the same: "+por eso": "therefore" (a hint, or
@@ -2808,6 +2817,8 @@ def write_phrases(code, phrase_entries, word_count, top_words, known, entries, c
     dropped = {phrase_key(code, k[1:], known) for k, v in curated.items()
                if k.startswith('-') or (k.startswith('+') and v is None)}
     best = {}
+    # With their capitals, which German nouns must have; the engine folds them to look a phrase up.
+    written = {k: with_capitals(k, w) for k, (w, _) in listed.items()}
     for e in phrase_entries:
         words = phrase_words_of(code, e['w'], known)
         key = ' '.join(words)
@@ -2868,6 +2879,7 @@ def write_phrases(code, phrase_entries, word_count, top_words, known, entries, c
             del prev[2][6:]
             continue
         best[key] = [score, hint.split('|')[0], cols]
+        written[key] = with_capitals(key, e['w'])
     for key, (phrase, lv) in listed.items():
         hint = lv.get('hint') if isinstance(lv, dict) else lv
         if key not in best and hint and 2 <= len(key.split()) <= 4:
@@ -2881,9 +2893,9 @@ def write_phrases(code, phrase_entries, word_count, top_words, known, entries, c
         best.setdefault(key[:-1], list(best[key]))
     ranked = sorted(best.items(), key=lambda x: (-x[1][0], x[0]))[:PHRASE_MAX]
     header = (f'# Dushu {LANGS[code]["name"]} fixed phrases, from English Wiktionary (CC BY-SA 4.0) via kaikki.org: words '
-              'folded lower-case, hint, senses. Commonest first.\n')
+              'as written, hint, senses. Commonest first.\n')
     while True:
-        text = header + '\n'.join('\t'.join([('=' if k in spelled else '') + k, h, *cols]) for k, (_, h, cols) in ranked) + '\n'
+        text = header + '\n'.join('\t'.join([('=' if k in spelled else '') + written.get(k, k), h, *cols]) for k, (_, h, cols) in ranked) + '\n'
         path = os.path.join(out_dir, 'phrases.tsv.gz')
         write_gz(path, text)
         if os.path.getsize(path) <= PHRASE_GZ_MAX or len(ranked) < 100:

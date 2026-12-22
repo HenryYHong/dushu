@@ -48,7 +48,7 @@ const EVERYDAY = ['wine', 'year', 'car', 'sun', 'door', 'summer', 'white', 'morn
 
 describe('the everyday meaning', () => {
   it('leads the card and the flashcard, in a book as in a search', async () => {
-    for (const [id, word, gloss] of [['fr', 'argent', /^money/], ['it', 'stazione', /^station/], ['de', 'billig', /^cheap/], ['de', 'Essen', /^food/], ['es', 'tienda', /^shop/], ['pt', 'homem', /^man/], ['it', 'succedere', /^to happen/], ['ru', 'новость', /^news/],
+    for (const [id, word, gloss] of [['fr', 'argent', /^money/], ['it', 'stazione', /^station/], ['de', 'billig', /^cheap/], ['de', 'Essen', /^food/], ['es', 'tienda', /^shop/], ['pt', 'homem', /^man/], ['it', 'succedere', /^to happen/], ['ru', 'новость', /^news/], ['ru', 'машина', /^car/],
       // As they were: the first sense says it already, or the other is of a trade.
       ['it', 'essere', /to be/], ['de', 'laufen', /^to walk/], ['fr', 'pluie', /^rain/], ['es', 'casa', /^house/]] as const) expect(shortGlossOf((await loadLang(id)).lookup(word).entries, 120), `${id} ${word}`).toMatch(gloss);
   });
@@ -82,6 +82,20 @@ describe('the card and the flashcard of a row', () => {
         expect([again?.head, again?.key], `${q}: ${row.head} again`).toEqual([row.head, item.id]);
       }
     }
+  });
+  it('writes a German phrase with its capitals, in a search, on its card and in a book', async () => {
+    const e = await loadLang('de');
+    for (const [q, head] of [['ums leben kommen', 'ums Leben kommen'], ['um Rat fragen', 'um Rat fragen'], ['auf jeden fall', 'auf jeden Fall']] as const) {
+      const row = e.search!(q, 1)[0];
+      expect(row.head).toBe(head);
+      expect(langVocabItem(lookupOfEntry(e, row), {})).toMatchObject({ id: head, simp: head });
+      expect(e.lookup(head).entries[0].head).toBe(head);
+    }
+    expect([(await heads('es', 'feliz navidad'))[0], (await heads('fr', 'joyeux noël'))[0], (await heads('fr', "homme d'église"))[0]]).toEqual(['feliz Navidad', 'joyeux Noël', "homme d'Église"]);
+    const text = 'Das ist auf jeden Fall gut.';
+    const token = e.segment(text).find((t) => t.text === 'Fall')!;
+    const lu = e.lookup('Fall', { token, sentence: text });
+    expect([lu.phrase, lu.entries[0].head]).toEqual(['auf jeden fall', 'auf jeden Fall']);
   });
   it('keeps two phrases that start alike apart', async () => {
     const e = await loadLang('es');

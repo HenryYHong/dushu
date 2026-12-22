@@ -1956,7 +1956,8 @@ Empty state explains what the app does in two sentences.
   A row carries its own entry (`WordPopupOptions.entry`; `WordEntry.key` for the other languages): the card leads with it and the star
   saves it, since the spelling alone is often another word (vino is also a form of venir; 面 is 面 and 麵). `lookupOfEntry` and
   `entryOfSaved` (`lang/words.ts`) make that card from a row and from a saved word. A fixed phrase is its own word, under its own key.
-  The sense that was searched for leads (`searchedSense`).
+  The sense that was searched for leads (`searchedSense`). Phrases are kept as written (ums Leben kommen, feliz Navidad) and folded to look
+  them up.
 - A word's everyday meaning first (`everyday` in `lang/spaced/core.ts`): when the short meaning in the hint file names a later sense
   (argent "money", stazione "station"), that sense leads the card and the flashcard. Never a sense marked as a trade's, a region's or old,
   and not when the first sense says it already.
