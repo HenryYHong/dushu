@@ -250,7 +250,8 @@ describe('Words tab in other languages', () => {
     const jsdomBlob = globalThis.Blob;
     globalThis.Blob = NodeBlob as unknown as typeof Blob;
     try { [ja, de, es, fr] = await Promise.all([loadJa(), loadLang('de'), loadLang('es'), loadLang('fr')]); } finally { globalThis.Blob = jsdomBlob; }
-  }, 60000);
+    // Four dictionaries at once: over a minute on a slow GitHub machine.
+  }, 180000);
 
   async function setupLang(id: LangId, engine: LangEngine, chapter: string) {
     setLangForTests(id, engine);
