@@ -2361,5 +2361,6 @@
  "{n} to see again": {
   "other": "다시 볼 카드 {n}"
  },
- "LinguPengu is for reading real books in {language}.": "LinguPengu는 {language}로 된 진짜 책을 읽는 앱이에요."
+ "LinguPengu is for reading real books in {language}.": "LinguPengu는 {language}로 된 진짜 책을 읽는 앱이에요.",
+ "After that, files that are new are added by themselves whenever you open the app with a connection.": "그다음부터는 인터넷에 연결된 상태로 앱을 열면 새 파일이 저절로 추가돼요."
 }

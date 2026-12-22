@@ -2712,5 +2712,6 @@
   "many": "{n} на повтор",
   "other": "{n} на повтор"
  },
- "LinguPengu is for reading real books in {language}.": "LinguPengu — для чтения настоящих книг на изучаемом языке ({language})."
+ "LinguPengu is for reading real books in {language}.": "LinguPengu — для чтения настоящих книг на изучаемом языке ({language}).",
+ "After that, files that are new are added by themselves whenever you open the app with a connection.": "После этого новые файлы добавляются сами, когда вы открываете приложение с подключением к интернету."
 }

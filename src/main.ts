@@ -550,6 +550,8 @@ async function boot(): Promise<void> {
   if (import.meta.env.PROD && 'serviceWorker' in navigator) {
     const first = navigator.serviceWorker.controller ? Promise.resolve() : dictSettled.then(() => handoff.settled());
     void first.then(() => watchServiceWorker(ctx));
+    // What "Save for offline use" saved stays whole: files that are new are fetched by themselves (core/offlineKeep.ts).
+    void dictSettled.then(() => import('./core/offlineKeep')).then((m) => m.startKeepingOffline(ctx)).catch(() => {});
   }
 }
 

@@ -569,6 +569,11 @@
    "src/ui/library/library.ts"
   ]
  },
+ "After that, files that are new are added by themselves whenever you open the app with a connection.": {
+  "where": [
+   "src/ui/settings/data.ts"
+  ]
+ },
  "Again": {
   "where": [
    "src/ui/review/review.ts",

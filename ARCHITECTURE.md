@@ -2369,7 +2369,11 @@ exists.
   file whose fingerprint matches the copy the last install kept is copied with no download (GitHub Pages' ETags change with
   every deploy, so they cannot say this); a changed one is fetched, and one that cannot be fetched keeps its old copy. The kept list of fingerprints is
   written last and says what each stored file really is, so a file kept old is fetched by the next update, also when only code changed. One press
-  saves every language the reader is learning (the welcome's plan). Offline, a sentence
+  saves every language the reader is learning (the welcome's plan). After that press the app keeps the copy whole by itself
+  (`core/offlineKeep.ts`): 15 seconds after it opens, and when it comes back to the front or online, it looks for files that are not stored
+  (an update's new ones, the stroke order of a new book's characters) and fetches only those. It looks once a day for each build and set of
+  books (`dushu.offline.whole.v1`), never for a reader who did not press (`dushu.offline.asked.v1`; a device from before that key counts as
+  asked when it holds 90% of everything but the books' strokes), and not under Save-Data. Offline, a sentence
   shows its saved translation, or its paragraph's, and with none says so and shows word by word; Find a book says it needs the
   internet. Under the row, `readiness()` lists what a trip needs and how to get what is missing: books, a voice of this device,
   translations, storage the browser keeps. The screen stays on while saving (`core/keepAwake.ts`). `qa-out/offline.mjs` and

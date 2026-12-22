@@ -6,21 +6,20 @@ import { confirmDialog } from '../library/dialogs';
 import { currentSyncer, setSyncEnabled, withoutSync } from '../../core/sync';
 import { group, row } from './controls';
 import { isChinese, lang, langId, LANG_KEY } from '../../lang/active';
-import { LANG_IDS, LANGS, isLangId } from '../../lang/registry';
-import type { LangId } from '../../lang/types';
+import { LANG_IDS, LANGS } from '../../lang/registry';
 import { LOCAL_ONLY_KEY, TARGET_KEY } from '../../store/settings';
 import { ACTIVITY_KEY, dayOf } from '../../core/activity';
 import { getPlan, PLAN_KEY } from '../../core/plan';
 import { OWNER_KEY, SESSION_KEY, URL_KEY } from '../../core/cloud';
 import { DECLINED_KEY, STORE_KEY as MAC_BRIDGE_KEY, connectedMac, isMacOrigin } from '../../core/macBridge';
 import { langName, num, tt, ttn, uiLocale } from '../../i18n';
-import { bookCharacters, notStored, obtainable, packFiles, savePack, storedCount, type PackFile } from '../../core/offlinePack';
+import { notStored, obtainable, savePack, storedCount, type PackFile } from '../../core/offlinePack';
+import { canKeepOffline, noteOfflineAsked, offlineFiles, offlineLangs } from '../../core/offlineKeep';
 import { forgetTranslations, savedCounts } from '../../core/savedTranslations';
 import { keepAwake } from '../../core/keepAwake';
 import { chromeSupported, getTranslator } from '../../translate';
 import { listChineseVoices, listVoicesFor, voiceLabel } from '../../speech/tts';
 import { onIPhoneOrIPad } from '../fullscreen';
-import { fetchDataText } from '../../core/dataFetch';
 
 /**
  * The backup's file name: the app, the language (a Spanish and a German backup of one day are two files) and the local day,
@@ -141,8 +140,7 @@ async function wipe(ctx: AppContext): Promise<void> {
  */
 function offlineRow(ctx: AppContext): HTMLElement {
   // This library first, then every other language the reader is learning (the welcome's plan): one press for all of them.
-  const here = lang().id;
-  const langs = [here, ...getPlan().langs.filter((l): l is LangId => isLangId(l) && l !== here)];
+  const langs = offlineLangs();
   const languages = new Intl.ListFormat(uiLocale(), { type: 'conjunction' }).format(langs.map((l) => langName(l, LANGS[l].name)));
   const btn = h('button.btn.btn-sm', { type: 'button' }, icon('download'), tt('Save for offline use')) as HTMLButtonElement;
   const line = h('div.set-help.set-offline-status', { role: 'status', 'aria-live': 'polite' });
@@ -154,31 +152,15 @@ function offlineRow(ctx: AppContext): HTMLElement {
       icon(it.ok ? 'check' : 'info'), h('span', null, h('b', null, it.name), ' ', it.line))));
   };
   void showChecks();
-  const makeList = async (): Promise<PackFile[]> => {
-    // Chinese and Japanese read with the reading fonts: their stylesheet is linked first (as those libraries do), so its font
-    // files are listed too.
-    if (langs.some((l) => l === 'zh' || l === 'ja')) await import('../../fonts');
-    // The books of this library: another language's are in a store of their own.
-    const chars = here === 'zh' ? await bookCharacters(ctx.store.books, await ctx.dict().catch(() => undefined)) : undefined;
-    const seen = new Set<string>();
-    const all: PackFile[] = [];
-    for (const l of langs) {
-      for (const f of await packFiles(l, document.baseURI, { readText: (u) => fetchDataText(u), doc: document, chars })) {
-        if (!seen.has(f.url)) { seen.add(f.url); all.push(f); }
-      }
-    }
-    return all;
-  };
   let files: Promise<PackFile[]> | null = null;
   // One that could not be made whole (a list did not come) is made again the next time it is asked for.
-  const list = (): Promise<PackFile[]> => (files ??= makeList().catch((e) => { files = null; throw e; }));
+  const list = (): Promise<PackFile[]> => (files ??= offlineFiles(ctx).catch((e) => { files = null; throw e; }));
   const mb = (bytes: number) => num(Math.round(bytes / 1e5) / 10);
-  const canKeep = () => typeof caches !== 'undefined' && !!navigator.serviceWorker?.controller;
   const done = tt('Everything for {languages} is saved on this device, so it works with no connection.', { languages });
   const saved = (n: number, total: number) => tt('{n} of {total} files are saved on this device.', { n: num(n), total: num(total) });
   // How much is saved already, when Settings opens.
   void (async () => {
-    if (!canKeep()) return;
+    if (!canKeepOffline()) return;
     try {
       const f = await list();
       const n = await storedCount(f);
@@ -186,11 +168,12 @@ function offlineRow(ctx: AppContext): HTMLElement {
     } catch { /* said when the button is pressed */ }
   })();
   btn.addEventListener('click', async () => {
-    if (!canKeep()) {
+    if (!canKeepOffline()) {
       line.textContent = tt('This browser can’t keep LinguPengu offline yet. On an iPad, add it to the Home Screen from Safari’s Share menu and open it from there; elsewhere, reload the page once.');
       return;
     }
     btn.disabled = true;
+    noteOfflineAsked();
     line.textContent = tt('Getting the list of files…');
     // An iPad that locks its screen stops the saving.
     const sleep = keepAwake();
@@ -219,7 +202,7 @@ function offlineRow(ctx: AppContext): HTMLElement {
       ? tt('Saves the dictionary, every classic and the fonts for {languages} on this device, so they work with no connection.', { languages })
       : tt('Saves the dictionary and every classic for {languages} on this device, so they work with no connection.', { languages });
   return h('div.set-offline-row', null,
-    row(tt('Use offline'), `${what} ${tt('Finding new books and sync still need the internet.')}`, h('div.set-offline', null, btn, line)),
+    row(tt('Use offline'), `${what} ${tt('After that, files that are new are added by themselves whenever you open the app with a connection.')} ${tt('Finding new books and sync still need the internet.')}`, h('div.set-offline', null, btn, line)),
     checks);
 }
 

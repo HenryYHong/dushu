@@ -2351,5 +2351,6 @@
  "{n} to see again": {
   "other": "{n} 張要再看"
  },
- "LinguPengu is for reading real books in {language}.": "LinguPengu 讓你閱讀真正的{language}書籍。"
+ "LinguPengu is for reading real books in {language}.": "LinguPengu 讓你閱讀真正的{language}書籍。",
+ "After that, files that are new are added by themselves whenever you open the app with a connection.": "之後只要連網開啟 App，新的檔案就會自動補上。"
 }

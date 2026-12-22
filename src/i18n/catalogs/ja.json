@@ -2355,5 +2355,6 @@
  "{n} to see again": {
   "other": "もう一度{n}"
  },
- "LinguPengu is for reading real books in {language}.": "LinguPenguは、{language}の本物の本を読むためのアプリです。"
+ "LinguPengu is for reading real books in {language}.": "LinguPenguは、{language}の本物の本を読むためのアプリです。",
+ "After that, files that are new are added by themselves whenever you open the app with a connection.": "その後は、インターネットにつながった状態でアプリを開くと、新しいファイルが自動で追加されます。"
 }

@@ -2594,5 +2594,6 @@
   "many": "{n} para rever",
   "other": "{n} para rever"
  },
- "LinguPengu is for reading real books in {language}.": "O LinguPengu é para ler livros de verdade em {language}."
+ "LinguPengu is for reading real books in {language}.": "O LinguPengu é para ler livros de verdade em {language}.",
+ "After that, files that are new are added by themselves whenever you open the app with a connection.": "Depois disso, os arquivos novos são adicionados sozinhos sempre que você abre o app com conexão."
 }

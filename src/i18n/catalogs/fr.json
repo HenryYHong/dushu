@@ -2594,5 +2594,6 @@
   "one": "{n} à revoir",
   "other": "{n} à revoir"
  },
- "LinguPengu is for reading real books in {language}.": "LinguPengu sert à lire de vrais livres en {language}."
+ "LinguPengu is for reading real books in {language}.": "LinguPengu sert à lire de vrais livres en {language}.",
+ "After that, files that are new are added by themselves whenever you open the app with a connection.": "Ensuite, les nouveaux fichiers s’ajoutent tout seuls quand vous ouvrez l’app avec une connexion."
 }
