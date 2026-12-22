@@ -2515,7 +2515,6 @@
  "Everything here is saved on this device.": "Tudo aqui está salvo neste dispositivo.",
  "Finding new books and sync still need the internet.": "Encontrar livros novos e sincronizar ainda precisam de internet.",
  "How far ahead": "Até onde adiantar",
- "It has a free allowance each day: if that runs out, what is done is kept, and you can go on tomorrow.": "Há uma cota grátis por dia: se ela acabar, o que foi feito fica salvo, e você pode continuar amanhã.",
  "It stopped: {reason}": "Parou: {reason}",
  "No sentence translator can be reached now. Connect to the internet and sign in, then try again.": "Não é possível acessar nenhum tradutor de frases agora. Conecte-se à internet, entre na conta e tente de novo.",
  "No {language} voice on this device. Get one in Settings > Accessibility > Read & Speak.": "Nenhuma voz em {language} neste dispositivo. Baixe uma em Ajustes > Acessibilidade > Ler e Falar.",
@@ -2571,9 +2570,7 @@
  },
  "{provider}, saved": "{provider}, salva",
  "{texts} saved, from {books}.": "Salvo: {texts}, de {books}.",
- "“{title}” is being translated now: {done} of {total} paragraphs. This book can go next.": "“{title}” está sendo traduzido agora: {done} de {total} parágrafos. Este livro pode ser o próximo.",
  "To have sentences translated there too, open a book’s menu in the library before you go and choose Save translations.": "Para ter também as frases traduzidas lá, antes de sair abra o menu de um livro na biblioteca e escolha Salvar traduções.",
- "A day’s free allowance covers about {n} of these paragraphs. What is done is kept, and you can go on the next day.": "A cota gratuita de um dia dá para cerca de {n} destes parágrafos. O que já foi feito fica guardado, e você pode continuar no dia seguinte.",
  "Cards": "Cartões",
  "Choose words with the arrow keys": "Escolher palavras com as setas do teclado",
  "Fill the gap": "Lacunas",
@@ -2635,5 +2632,13 @@
   "one": "Salvar esta palavra nos cartões",
   "many": "Salvar todas as {n} palavras nos cartões",
   "other": "Salvar todas as {n} palavras nos cartões"
- }
+ },
+ "A day’s free allowance covers about {n} of these paragraphs. What is done is kept, and the rest goes on by itself the next day, while LinguPengu is open.": "A cota gratuita de um dia dá para cerca de {n} destes parágrafos. O que já foi feito fica guardado, e o resto continua sozinho no dia seguinte, com o LinguPengu aberto.",
+ "It has a free allowance each day: if that runs out, what is done is kept, and the rest goes on by itself the next day, while LinguPengu is open.": "Há uma cota grátis por dia: se ela acabar, o que foi feito fica salvo, e o resto continua sozinho no dia seguinte, com o LinguPengu aberto.",
+ "Add to queue": "Adicionar à fila",
+ "In the queue.": "Na fila.",
+ "It goes on by itself later, while LinguPengu is open and online.": "Continua sozinho mais tarde, com o LinguPengu aberto e online.",
+ "Queue": "Fila",
+ "Take “{title}” out of the queue": "Tirar “{title}” da fila",
+ "{done} of {total} paragraphs": "{done} de {total} parágrafos"
 }

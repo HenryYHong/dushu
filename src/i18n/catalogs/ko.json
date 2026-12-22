@@ -2294,7 +2294,6 @@
  "Everything here is saved on this device.": "여기 있는 내용은 모두 이 기기에 저장되어 있어요.",
  "Finding new books and sync still need the internet.": "새 책을 찾고 동기화하려면 여전히 인터넷이 필요해요.",
  "How far ahead": "어디까지 미리 번역할까요",
- "It has a free allowance each day: if that runs out, what is done is kept, and you can go on tomorrow.": "매일 무료 사용량이 있어요. 다 써도 번역한 부분은 남고, 내일 이어서 할 수 있어요.",
  "It stopped: {reason}": "중단됐어요: {reason}",
  "No sentence translator can be reached now. Connect to the internet and sign in, then try again.": "지금은 문장 번역기에 연결할 수 없어요. 인터넷에 연결하고 로그인한 다음 다시 시도하세요.",
  "No {language} voice on this device. Get one in Settings > Accessibility > Read & Speak.": "이 기기에 {language} 음성이 없어요. 설정 > 손쉬운 사용 > 읽기 및 말하기에서 받으세요.",
@@ -2340,9 +2339,7 @@
  },
  "{provider}, saved": "{provider}, 저장됨",
  "{texts} saved, from {books}.": "{books}에서 {texts}를 저장했어요.",
- "“{title}” is being translated now: {done} of {total} paragraphs. This book can go next.": "지금 “{title}” 책을 번역하고 있어요: 문단 {total}개 중 {done}개. 이 책은 그다음에 할 수 있어요.",
  "To have sentences translated there too, open a book’s menu in the library before you go and choose Save translations.": "문장 번역도 쓰려면, 떠나기 전에 서재에서 책 메뉴를 열고 번역 저장을 선택하세요.",
- "A day’s free allowance covers about {n} of these paragraphs. What is done is kept, and you can go on the next day.": "하루 무료 한도로는 이 중 약 {n}개 문단을 번역할 수 있어요. 끝난 것은 그대로 남고, 다음 날 이어서 할 수 있어요.",
  "Cards": "카드",
  "Choose words with the arrow keys": "화살표 키로 단어 고르기",
  "Fill the gap": "빈칸 채우기",
@@ -2394,5 +2391,13 @@
  "Mark {level} as known": "{level} 단어를 아는 단어로 표시",
  "Save all {n} words to flashcards": {
   "other": "단어 {n}개를 모두 플래시카드에 저장"
- }
+ },
+ "A day’s free allowance covers about {n} of these paragraphs. What is done is kept, and the rest goes on by itself the next day, while LinguPengu is open.": "하루 무료 한도로는 이 중 약 {n}개 문단을 번역할 수 있어요. 끝난 것은 그대로 남고, 나머지는 다음 날 LinguPengu가 열려 있을 때 저절로 이어져요.",
+ "It has a free allowance each day: if that runs out, what is done is kept, and the rest goes on by itself the next day, while LinguPengu is open.": "매일 무료 사용량이 있어요. 다 써도 번역한 부분은 남고, 나머지는 다음 날 LinguPengu가 열려 있을 때 저절로 이어져요.",
+ "Add to queue": "대기열에 추가",
+ "In the queue.": "대기열에 있어요.",
+ "It goes on by itself later, while LinguPengu is open and online.": "나중에 LinguPengu가 열려 있고 온라인일 때 저절로 이어져요.",
+ "Queue": "대기열",
+ "Take “{title}” out of the queue": "“{title}” 책을 대기열에서 빼기",
+ "{done} of {total} paragraphs": "문단 {total}개 중 {done}개"
 }

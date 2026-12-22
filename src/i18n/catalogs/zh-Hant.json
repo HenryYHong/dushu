@@ -2284,7 +2284,6 @@
  "Everything here is saved on this device.": "這裡的內容都已儲存在這台裝置上。",
  "Finding new books and sync still need the internet.": "尋找新書和同步仍需要連網。",
  "How far ahead": "要提前翻譯多少",
- "It has a free allowance each day: if that runs out, what is done is kept, and you can go on tomorrow.": "它每天有免費額度：如果用完了，已完成的部分會保留，你可以明天再繼續。",
  "It stopped: {reason}": "已中斷：{reason}",
  "No sentence translator can be reached now. Connect to the internet and sign in, then try again.": "目前無法連上任何句子翻譯服務。請連上網路並登入，然後再試一次。",
  "No {language} voice on this device. Get one in Settings > Accessibility > Read & Speak.": "這台裝置上沒有{language}語音。請到「設定」>「輔助使用」的朗讀設定中下載。",
@@ -2330,9 +2329,7 @@
  },
  "{provider}, saved": "{provider}，已儲存",
  "{texts} saved, from {books}.": "已儲存{texts}，來自 {books}。",
- "“{title}” is being translated now: {done} of {total} paragraphs. This book can go next.": "正在翻譯《{title}》：已完成 {done}/{total} 段。之後可以翻譯這本書。",
  "To have sentences translated there too, open a book’s menu in the library before you go and choose Save translations.": "想在那裡也能看到句子的翻譯，出發前請在書庫中開啟某本書的選單，選擇「儲存翻譯」。",
- "A day’s free allowance covers about {n} of these paragraphs. What is done is kept, and you can go on the next day.": "每天的免費額度大約夠翻譯其中 {n} 段。譯好的會保留，隔天可以接著翻譯。",
  "Cards": "字卡",
  "Choose words with the arrow keys": "用方向鍵選詞",
  "Fill the gap": "填空",
@@ -2384,5 +2381,13 @@
  "Mark {level} as known": "將 {level} 標為已會",
  "Save all {n} words to flashcards": {
   "other": "把這 {n} 個詞全部加入複習卡"
- }
+ },
+ "A day’s free allowance covers about {n} of these paragraphs. What is done is kept, and the rest goes on by itself the next day, while LinguPengu is open.": "每天的免費額度大約夠翻譯其中 {n} 段。譯好的會保留，其餘的會在隔天 LinguPengu 開啟時自動繼續。",
+ "It has a free allowance each day: if that runs out, what is done is kept, and the rest goes on by itself the next day, while LinguPengu is open.": "它每天有免費額度：如果用完了，已完成的部分會保留，其餘的會在隔天 LinguPengu 開啟時自動繼續。",
+ "Add to queue": "加入佇列",
+ "In the queue.": "已在佇列中。",
+ "It goes on by itself later, while LinguPengu is open and online.": "稍後會在 LinguPengu 開啟並連線時自動繼續。",
+ "Queue": "佇列",
+ "Take “{title}” out of the queue": "把《{title}》移出佇列",
+ "{done} of {total} paragraphs": "{done}/{total} 段"
 }

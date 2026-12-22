@@ -740,11 +740,16 @@ settings.sandhi is on (the caller decides).
   background. With no answer, or a busy service, it waits (5, 30, then 60 s, about eight minutes in all; at once when the device is back
   online or the page is on screen again) and asks for the same group again. It stops, keeping what is done, when the day's allowance
   runs out, on signing out, or when three groups in a row are refused. Each sentence is checked against its own answer.
+  The books Save was pressed for are a **queue** (`queue` in the same key as below: `{id, from, to, by}`, `to` 0 for the end of the book).
+  With one at work, or the day used up, the button is Add to queue. A book leaves the queue when it is done, stopped, taken out (the
+  list in the dialog) or deleted; one that failed stays, so it goes on by itself after the rest, or when the app is opened again, and
+  the next book starts after it, also with a dialog open. The queue comes before the books that are kept ahead, and a queued book uses
+  Claude only if Claude was named when it was put in.
   With **Keep going as I read** on for a book (`ui/library/keepAhead.ts`, `dushu.ahead.v1`, `dushu.<lang>.ahead.v1`) the app runs the same
   job by itself: 15 s after it opens, when it comes back to the front or online, and at another chapter. It shows no toast, uses Claude
   only for a reader who saw Claude named when turning it on (Save pressed while it is paused is leave for those chapters only), and rests
   until a minute past midnight UTC once the day is used up, ten minutes after a failure or a job that kept nothing, and an hour after
-  Stop. A Web Lock keeps two tabs from doing the same work.
+  Stop (which the queue does not wait for). A Web Lock keeps two tabs from doing the same work.
 - `pickTranslator` with `auto`: Claude (skipped under Local only) → evaluated local Qwen3.5 9B → Qwen through the account (signed in, not
   Local only) → ready Chrome → smaller local model → Chrome download → gloss. Claude through the Mac comes first when it is ready and Local only is off. (MyMemory sends text to a third party, so auto never picks it; the user opts in.)
   The Translator API's availability values are available/downloadable/downloading/unavailable; chrome.ts maps them to

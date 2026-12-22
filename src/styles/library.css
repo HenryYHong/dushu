@@ -319,6 +319,15 @@
 .lib-ahead .set-switch-input:focus-visible + .set-switch-track { outline: 2px solid var(--focus); outline-offset: 2px; }
 .lib-ahead-line { margin: 0; min-height: 3.2em; font-size: 14px; line-height: 1.6; color: var(--text-2); }
 .lib-ahead-bar { height: 4px; border-radius: 2px; }
+.lib-ahead-head { margin: 0 0 2px; font-size: 12.5px; font-weight: 600; color: var(--text-2); }
+.lib-ahead-queue { list-style: none; margin: 0; padding: 0; }
+.lib-ahead-queue li { display: flex; align-items: center; gap: var(--space-2); min-height: 44px; border-top: 1px solid var(--hairline); font-size: 14px; }
+.lib-ahead-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lib-ahead-queue [aria-current] .lib-ahead-title { font-weight: 600; }
+.lib-ahead-count { flex: none; font-size: 13px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.lib-ahead-queue .icon-btn { flex: none; margin-right: -8px; color: var(--text-2); }
+/* A book that waits its turn has nothing to press. */
+.lib-dlg-foot:not(:has(> :not([hidden]))) { display: none; }
 .lib-paste { display: flex; flex-direction: column; gap: var(--space-3); }
 .lib-paste-row { display: grid; grid-template-columns: 2fr 1fr; gap: var(--space-2); }
 .lib-paste-text { min-height: 220px; font-family: var(--font-serif); font-size: 16px; }

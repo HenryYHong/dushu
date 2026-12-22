@@ -12,7 +12,7 @@ import { openStore } from '../../src/store';
 import { createSettingsStore } from '../../src/store/settings';
 import { resetAccountTranslator } from '../../src/translate/account';
 import { resetClaudeStatus } from '../../src/translate/claude';
-import { bookToSave, keepAhead, keptAhead, resetKeepAhead, setAhead, startKeepingAhead } from '../../src/ui/library/keepAhead';
+import { bookToSave, keepAhead, keptAhead, queued, queueLast, resetKeepAhead, setAhead, startKeepingAhead } from '../../src/ui/library/keepAhead';
 import { openTranslateAhead, stopFor } from '../../src/ui/library/translateAhead';
 import { dataGroup, eraseAllData } from '../../src/ui/settings/data';
 import { loadTestDictionary } from '../helpers/data';
@@ -227,8 +227,10 @@ describe('Keep going as I read', () => {
     go();
     await vi.waitFor(() => expect(toast).toHaveBeenCalled());
     expect(await saved(book)).toEqual([0]);
+    // For as far as was chosen for the job that ran: one chapter.
+    await ctx.store.progress.set({ bookId: book.id, chapter: 1, block: 0, percent: 0.2, updatedAt: Date.now() });
     await keepAhead(ctx);
-    expect(await saved(book)).toEqual([0, 1, 2, 3, 4]);
+    expect(await saved(book)).toEqual([0, 1]);
   });
 
   it('goes on with a free translator where Claude was seen and is not there now', async () => {
@@ -399,7 +401,7 @@ describe('Keep going as I read', () => {
       await open(book);
       button('Save').click();
       await said('Everything here is saved on this device.');
-      expect(held).toEqual([['dushu-ahead', { ifAvailable: true }], ['dushu-ahead', { mode: 'shared', ifAvailable: true }]]);
+      expect(held).toEqual([['dushu-ahead', { ifAvailable: true }], ['dushu-ahead', { mode: 'shared', ifAvailable: true }], [`dushu-ahead:${book.id}`, { ifAvailable: true }]]);
     } finally { delete (navigator as { locks?: unknown }).locks; }
   });
 
@@ -457,6 +459,285 @@ describe('Keep going as I read', () => {
     expect(keptAhead(here.id)).toBeDefined();
     await eraseAllData(ctx);
     expect(localStorage.getItem(KEY)).toBeNull();
+  });
+});
+
+describe('the queue', () => {
+  const seen = (name: string) => { const b = button(name); expect(b.closest('[hidden]')).toBeNull(); return b; };
+  const refused = () => json({ error: 'No.', code: 'empty' }, 502);
+  const rows = () => [...document.querySelectorAll('.lib-ahead-queue li')].map((li) => li.textContent);
+  const ids = () => queued().map((q) => q.id);
+  const main = () => document.querySelector<HTMLButtonElement>('dialog .btn-primary')!;
+  /** Holds back the server's answers until the function it returns is called. */
+  const holding = () => {
+    let go = () => {};
+    const gate = new Promise<void>((resolve) => { go = resolve; });
+    refuse = (text) => gate.then(() => json({ text: english(text) }));
+    return () => { refuse = () => null; go(); };
+  };
+  const usedUp = () => json({ error: 'Used up.', code: 'daily_limit' }, 429);
+  const all = (book: BookMeta) => ({ id: book.id, from: 0, to: 0, by: 'account' as const });
+
+  it('takes more books while one is translated, says which come next, and does them in that order, also with a dialog open', async () => {
+    const [a, b, c] = [await addBook(3), await addBook(2), await addBook(2)];
+    const go = holding();
+    await open(a);
+    button('Save').click();
+    await said(/^Saved 0 of 3/);
+    // Alone, it needs no list.
+    expect(document.querySelector('.lib-ahead-queue')!.closest('[hidden]')).not.toBeNull();
+    button('Close').click();
+    for (const book of [b, c]) {
+      await open(book);
+      await said(/^2 paragraphs to translate/);
+      expect(main().textContent).toBe('Add to queue');
+      main().click();
+      await said(/In the queue\. It goes on by itself later, while LinguPengu is open and online\.$/);
+      expect(main().hidden).toBe(true);
+      if (book === b) button('Close').click();
+    }
+    await vi.waitFor(() => expect(rows()).toEqual([`${a.title}0 of 3 paragraphs`, b.title, c.title]));
+    expect(ids()).toEqual([a.id, b.id, c.id]);
+    go();
+    await vi.waitFor(() => expect(ids()).toEqual([b.id, c.id]));
+    await keepAhead(ctx);
+    for (const book of [a, b, c]) expect((await saved(book)).length).toBe(book.chapterCount);
+    expect(asked.join()).toMatch(/书一.*书二.*书三/s);
+    expect(ids()).toEqual([]);
+    await said('Everything here is saved on this device.');
+  });
+
+  it('goes on the next day where the free translations ran out, also after a reload, and then with the next book', async () => {
+    const noon = Math.floor(Date.now() / DAY) * DAY + DAY / 2;
+    at(noon);
+    const [a, b] = [await addBook(3), await addBook(1)];
+    refuse = () => usedUp();
+    await open(a);
+    button('Save').click();
+    button('Close').click();
+    await vi.waitFor(() => expect(toast).toHaveBeenCalledTimes(1));
+    expect(toast.mock.calls[0][0]).toMatch(/used up.* It goes on by itself later, while LinguPengu is open and online\.$/);
+    // Another can be put in the queue though nothing can be translated now.
+    await open(b);
+    await said(/used up/);
+    expect(main().textContent).toBe('Add to queue');
+    main().click();
+    await said(/In the queue\./);
+    button('Close').click();
+    const before = asked.length;
+    reload();
+    refuse = () => null;
+    await keepAhead(ctx);
+    expect(asked.length).toBe(before);
+    at(noon + DAY / 2 + 61_000);
+    reload();
+    await keepAhead(ctx);
+    expect([await saved(a), await saved(b), ids()]).toEqual([[0, 1, 2], [0], []]);
+    expect(toast.mock.calls.slice(1).map(([text]) => text)).toEqual([a, b].map((x) => `The translations of “${x.title}” are saved on this device.`));
+  });
+
+  it('goes to the next book when one is stopped, and does not come back to that one', async () => {
+    const [a, b] = [await addBook(3), await addBook(2)];
+    // The request that is out ends with the job.
+    let go = () => {};
+    const gate = new Promise<void>((resolve) => { go = resolve; });
+    refuse = (text) => (text.includes('书一') ? gate.then(() => { throw new DOMException('Aborted', 'AbortError'); }) : null);
+    for (const x of [a, b]) queueLast(all(x));
+    const look = keepAhead(ctx);
+    await vi.waitFor(() => expect(asked.length).toBeGreaterThan(0));
+    await open(a);
+    button('Stop').click();
+    go();
+    await look;
+    await keepAhead(ctx);
+    expect([await saved(a), await saved(b), ids()]).toEqual([[], [0, 1], []]);
+  });
+
+  it('a book can be taken out, from any book’s dialog', async () => {
+    const [a, b] = [await addBook(3), await addBook(2)];
+    for (const x of [a, b]) queueLast(all(x));
+    await open(a);
+    await vi.waitFor(() => expect(rows()).toEqual([a.title, b.title]));
+    seen(`Take “${b.title}” out of the queue`).click();
+    await vi.waitFor(() => expect(rows()).toEqual([a.title]));
+    // Also when it is the only one, with nothing running.
+    seen(`Take “${a.title}” out of the queue`).click();
+    await said(/^3 paragraphs to translate(?!.*In the queue)/);
+    button('Close').click();
+    await keepAhead(ctx);
+    expect(asked).toEqual([]);
+  });
+
+  it('never uses Claude for a book that was put in without it', async () => {
+    const [a, b] = [await addBook(1), await addBook(1)];
+    queueLast(all(a));
+    queueLast({ ...all(b), by: 'claude' });
+    claude = true;
+    reload();
+    await keepAhead(ctx);
+    expect([await saved(a), await saved(b), ids()]).toEqual([[], [0], [a.id]]);
+    // Save, pressed with Claude named, is leave.
+    await open(a);
+    await said(/Claude is paid for by use/);
+    expect(line()).not.toContain('In the queue');
+    button('Save').click();
+    await said('Everything here is saved on this device.');
+    expect(ids()).toEqual([]);
+  });
+
+  it('keeps the chapters that were chosen, and a book’s turn when others are chosen', async () => {
+    const [a, b] = [await addBook(6, 1), await addBook(1)];
+    queueLast({ id: a.id, from: 1, to: 3, by: 'account' });
+    queueLast(all(b));
+    await ctx.store.progress.set({ bookId: a.id, chapter: 2, block: 0, percent: 0.3, updatedAt: Date.now() });
+    await open(a);
+    const select = document.querySelector<HTMLSelectElement>('.lib-ahead-span')!;
+    select.value = '1';
+    select.dispatchEvent(new Event('change'));
+    expect(queued()[0]).toMatchObject({ id: a.id, from: 2, to: 3 });
+    button('Close').click();
+    await keepAhead(ctx);
+    expect([await saved(a), await saved(b)]).toEqual([[2], [0]]);
+  });
+
+  it('comes before the books that are kept ahead, and Stop rests those alone', async () => {
+    const [kept, a] = [await addBook(2, 0), await addBook(1)];
+    setAhead(kept.id, { n: 0, by: 'account' });
+    localStorage.setItem(KEY, JSON.stringify({ ...JSON.parse(localStorage.getItem(KEY)!), hold: Date.now() + 60_000 }));
+    queueLast(all(a));
+    await keepAhead(ctx);
+    expect([await saved(a), await saved(kept)]).toEqual([[0], []]);
+  });
+
+  it('a failure that comes back is told once', async () => {
+    at(Date.now());
+    const a = await addBook(1);
+    refuse = () => json({ error: 'Sign in again.', code: 'unauthorized' }, 401);
+    queueLast(all(a));
+    for (let i = 0; i < 3; i++) { await keepAhead(ctx); at(Date.now() + 11 * 60_000); }
+    expect(asked.length).toBe(3);
+    expect(toast).toHaveBeenCalledTimes(1);
+    expect(ids()).toEqual([a.id]);
+  });
+
+  it('is not held up by paragraphs that are refused, asks for them once, and says so', async () => {
+    at(Date.now());
+    const [a, b] = [await addBook(3), await addBook(1)];
+    // Too long to go together: each is a request.
+    refuse = (text) => (text.includes('书一') ? refused() : null);
+    for (const x of [a, b]) queueLast(all(x));
+    for (let i = 0; i < 4 && ids().length; i++) { await keepAhead(ctx); at(Date.now() + 11 * 60_000); }
+    expect([ids(), await saved(a), await saved(b)]).toEqual([[], [], [0]]);
+    const before = asked.length;
+    await keepAhead(ctx);
+    expect(asked.length).toBe(before);
+    expect(toast.mock.calls.map(([text]) => text)).toContain(`“${a.title}”: Done, but 3 paragraphs could not be translated.`);
+    // Save asks for them again.
+    refuse = () => null;
+    await open(a);
+    button('Save').click();
+    await said('Everything here is saved on this device.');
+  });
+
+  it('opens again with the chapters the book is in the queue for', async () => {
+    const [a, b] = [await addBook(9), await addBook(9)];
+    queueLast(all(a));
+    queueLast({ ...all(b), to: 3 });
+    const span = () => document.querySelector<HTMLSelectElement>('.lib-ahead-span')!;
+    await open(a);
+    expect(span().selectedOptions[0].textContent).toBe('The whole book');
+    button('Save').click();
+    await said('Everything here is saved on this device.');
+    expect((await saved(a)).length).toBe(9);
+    button('Close').click();
+    await open(b);
+    expect(span().value).toBe('3');
+  });
+
+  it('goes on in a tab that is not in front, where a book that is only kept ahead waits', async () => {
+    const [a, kept] = [await addBook(1), await addBook(2, 0)];
+    setAhead(kept.id, { n: 0, by: 'account' });
+    queueLast(all(a));
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    await keepAhead(ctx);
+    expect([await saved(a), await saved(kept)]).toEqual([[0], []]);
+  });
+
+  it('tells each failure of a Save that was pressed', async () => {
+    at(Date.now());
+    const a = await addBook(1);
+    refuse = () => json({ error: 'Sign in again.', code: 'unauthorized' }, 401);
+    for (const n of [1, 2]) {
+      await open(a);
+      await said(/to translate/);
+      button('Save').click();
+      button('Close').click();
+      await vi.waitFor(() => expect(toast).toHaveBeenCalledTimes(n));
+    }
+  });
+
+  it('passes over a book that another window is translating', async () => {
+    const [a, b] = [await addBook(1), await addBook(1)];
+    for (const x of [a, b]) queueLast(all(x));
+    Object.defineProperty(navigator, 'locks', { configurable: true, value: {
+      request: async (...x: [string, object, (l: object) => unknown]) => x[2]({}),
+      query: async () => ({ held: [{ name: `dushu-ahead:${a.id}` }] }),
+    } });
+    try {
+      await keepAhead(ctx);
+      expect([await saved(a), await saved(b), ids()]).toEqual([[], [0], [a.id]]);
+    } finally { delete (navigator as { locks?: unknown }).locks; }
+  });
+
+  it('takes the chapters that were chosen while it was looking', async () => {
+    const a = await addBook(3);
+    queueLast({ ...all(a), to: 1 });
+    let go = () => {};
+    let looked = 0;
+    there = () => (looked++ ? Promise.resolve() : new Promise<void>((r) => { go = r; }));
+    const look = keepAhead(ctx);
+    await vi.waitFor(() => expect(looked).toBeGreaterThan(0));
+    queueLast(all(a));
+    go();
+    await look;
+    expect([await saved(a), ids()]).toEqual([[0, 1, 2], []]);
+  });
+
+  it('can be told to use Claude while another book is translated, and says when a book has left the queue', async () => {
+    const [a, b] = [await addBook(1), await addBook(2)];
+    claude = true;
+    reload();
+    queueLast(all(b));
+    let go = () => {};
+    const gate = new Promise<void>((resolve) => { go = resolve; });
+    await open(a);
+    await said(/Claude is paid for by use/);
+    const { fetch } = globalThis;
+    vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => { if (/translate$/.test(input)) await gate; return fetch(input, init); });
+    button('Save').click();
+    button('Close').click();
+    await open(b);
+    await said(/Claude is paid for by use, on the key it runs on\.$/);
+    expect(main().hidden).toBe(false);
+    main().click();
+    await said(/Claude is paid for by use.*In the queue\./);
+    expect(main().hidden).toBe(true);
+    expect(queued().find((q) => q.id === b.id)!.by).toBe('claude');
+    go();
+    await vi.waitFor(() => expect(ids()).toEqual([b.id]));
+    seen(`Take “${b.title}” out of the queue`).click();
+    await said(/2 paragraphs to translate(?!.*In the queue)/);
+  });
+
+  it('forgets a deleted book, and everything with Delete all data', async () => {
+    const [a, b] = [await addBook(1), await addBook(1)];
+    for (const x of [a, b]) queueLast(all(x));
+    await ctx.store.books.remove(a.id);
+    await keepAhead(ctx);
+    expect([ids(), await saved(b)]).toEqual([[], [0]]);
+    queueLast(all(b));
+    await eraseAllData(ctx);
+    expect(ids()).toEqual([]);
   });
 });
 

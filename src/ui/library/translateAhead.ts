@@ -6,8 +6,9 @@
 // their sentences are split as the word card splits them (core/text.ts splitSentences), so "Translate sentence" finds its own. A
 // request holds the sentences of several short paragraphs, numbered (translate/meanings.ts numbered), which costs a third as much
 // as one at a time; a paragraph whose answer did not keep its sentences apart is asked again whole. One book at a time, in the
-// background: the dialog can be closed and opened again, and what is done is kept if it stops halfway. With "Keep going as I read"
-// the app runs the same job by itself, saying nothing (keepAhead.ts).
+// background: the dialog can be closed and opened again, and what is done is kept if it stops halfway. The books Save was pressed
+// for wait in a queue (keepAhead.ts), so what is left goes on by itself the next day, and the next book after it. With "Keep going
+// as I read" the app runs the same job by itself, saying nothing.
 import type { AppContext, BookMeta, Dictionary, Lexicon, Settings, Translator, TranslatorId } from '../../types';
 import { saveTranslations, savedAmong, translationKey, type SavedTranslation } from '../../core/savedTranslations';
 import { keepAwake } from '../../core/keepAwake';
@@ -30,7 +31,7 @@ import { translationTerms } from '../popup/translation';
 import { paragraphsOf } from '../reader/chapter';
 import { inScript } from '../reader/shown';
 import { showModal } from './dialogs';
-import { endedAhead, forgetAhead, JOB_LOCK, keptAhead, lookSoon, pressedSave, setAhead, stoppedAhead } from './keepAhead';
+import { bookLock, endedAhead, inQueue, JOB_LOCK, keptAhead, lookSoon, onQueue, pressedSave, queued, queueFirst, queueLast, setAhead, stoppedAhead, switchOff, unqueue } from './keepAhead';
 
 /** A paragraph, and its sentences when it has more than one: `sent` is what is asked, with a lone "……" kept to the sentence before it. */
 export interface Unit { text: string; key: string; sentences: { sent: string; key: string }[] }
@@ -76,6 +77,8 @@ export interface AheadProgress {
   waiting?: boolean;
   /** Why it failed, in words for the reader. */
   reason?: string;
+  /** It failed because the device has no room for more. */
+  full?: boolean;
 }
 
 /**
@@ -258,6 +261,7 @@ export async function translateAhead(todo: readonly Unit[], t: Translator, opts:
     try {
       await saveTranslations(rows.flatMap(({ unit, parts }) => [row(unit.key, parts), ...(parts.length > 1 ? parts.map((x, i) => row(unit.sentences[i].key, [x])) : [])]));
     } catch {
+      p.full = true;
       throw Object.assign(new Error(tt('Not enough storage space on this device to save that. Free up space or delete a book, then try again.')), { final: true });
     }
     p.done += rows.length;
@@ -335,12 +339,19 @@ interface Job {
   told: boolean;
   /** The app's own ("Keep going as I read"): nothing is said when it ends, and the screen may sleep. */
   quiet: boolean;
+  /** Nobody pressed Save for it just now: "Keep going as I read", or a book whose turn in the queue has come. */
+  own: boolean;
   /** The translator that does it. */
   by: TranslatorId;
+  /** Paragraphs that were refused before, and are not asked for again. */
+  passed: number;
 }
 let job: Job | null = null;
 const watchers = new Set<() => void>();
 const tell = () => { for (const w of [...watchers]) w(); };
+onQueue(tell);
+/** The last failure told with no dialog open: one that comes back every ten minutes is told once. */
+let toldFailure = '';
 
 /** Ends a book's job (or whichever runs), and resolves once nothing more of it will be stored: the book, or everything, is being deleted. */
 export async function stopFor(bookId?: string): Promise<void> {
@@ -381,34 +392,49 @@ async function lexiconOf(ctx: AppContext, bookId: string, signal: AbortSignal): 
 }
 
 /** How a job ended, in its own book's dialog. Nothing when all of it was saved or it goes on: what is left to do says that. */
-const ending = (p: AheadProgress): string => (p.state === 'failed' ? tt('It stopped: {reason}', { reason: p.reason ?? '' })
+const missedOf = (n: number): string => ttn(n, 'Done, but {n} paragraph could not be translated.', 'Done, but {n} paragraphs could not be translated.');
+const ending = ({ progress: p, passed }: Job): string => (p.state === 'failed' ? tt('It stopped: {reason}', { reason: p.reason ?? '' })
   : p.state === 'stopped' ? tt('Stopped. What was done is kept.')
-  : p.missed ? ttn(p.missed, 'Done, but {n} paragraph could not be translated.', 'Done, but {n} paragraphs could not be translated.') : '');
+  : p.missed + passed ? missedOf(p.missed + passed) : '');
 /** The same anywhere else, where the book has to be named. */
-const endingOf = ({ title, progress: p }: Job): string => (p.state === 'failed' ? tt('Saving translations of “{title}” stopped: {reason}', { title, reason: p.reason ?? '' })
-  : p.state === 'done' && !p.missed ? tt('The translations of “{title}” are saved on this device.', { title })
-  : tt('“{title}”: {reason}', { title, reason: ending(p) }));
+const endingOf = (j: Job): string => {
+  const { title, progress: p } = j;
+  if (p.state === 'failed') return tt('Saving translations of “{title}” stopped: {reason}', { title, reason: p.reason ?? '' });
+  return p.state === 'done' && !p.missed && !j.passed ? tt('The translations of “{title}” are saved on this device.', { title })
+    : tt('“{title}”: {reason}', { title, reason: ending(j) });
+};
+/** A book leaves the queue with nothing left but paragraphs that were refused. */
+export const tellMissed = (ctx: AppContext, book: BookMeta, n: number): void => {
+  if (!watchers.size) ctx.toast(tt('“{title}”: {reason}', { title: titleOf(ctx, book), reason: missedOf(n) }), { ms: 9000 });
+};
+
+/** What is said of a book in the queue. */
+const LATER = ttm('It goes on by itself later, while LinguPengu is open and online.');
 
 /** What a plan made in the dialog comes to: the paragraphs, the language they are to be in, and the translator. */
-interface Plan { todo: Unit[]; into: string; t: Translator; dict: Dictionary }
+interface Plan { todo: Unit[]; into: string; t: Translator; dict: Dictionary; /** See Job. */ passed?: number }
 
-function startJob(ctx: AppContext, book: BookMeta, title: string, plan: Plan, quiet = false): Job {
+function startJob(ctx: AppContext, book: BookMeta, title: string, plan: Plan, { quiet = false, own = quiet }: { quiet?: boolean; own?: boolean } = {}): Job {
   const ctl = new AbortController();
-  const mine: Job = { bookId: book.id, title, progress: { state: 'running', done: 0, total: plan.todo.length, missed: 0 }, stop: () => ctl.abort(), ended: Promise.resolve(), told: false, quiet, by: plan.t.id };
+  const mine: Job = { bookId: book.id, title, progress: { state: 'running', done: 0, total: plan.todo.length, missed: 0 }, stop: () => ctl.abort(), ended: Promise.resolve(), told: false, quiet, own, by: plan.t.id, passed: plan.passed ?? 0 };
   job = mine;
   tell();
-  const run = () => runJob(ctx, mine, plan, ctl.signal);
+  const work = () => runJob(ctx, mine, plan, ctl.signal);
+  const run = () => (navigator.locks ? navigator.locks.request(bookLock(book.id), { ifAvailable: true }, work).then(() => {}) : work());
   // Held while the reader's own job runs, so that another tab does not start on the same book by itself (keepAhead.ts, which
   // holds it for the app's own). It is never waited for: the reader asked.
-  mine.ended = quiet || !navigator.locks ? run() : navigator.locks.request(JOB_LOCK, { mode: 'shared', ifAvailable: true }, run).then(() => {});
+  mine.ended = own || !navigator.locks ? run() : navigator.locks.request(JOB_LOCK, { mode: 'shared', ifAvailable: true }, run).then(() => {});
   return mine;
 }
 
-/** Whether the app may start a job by itself: none runs, and no dialog is open, where the reader is choosing. */
-export const freeForAhead = (): boolean => job?.progress.state !== 'running' && !watchers.size;
+/** The job that runs now. */
+const runs = (): Job | null => (job?.progress.state === 'running' ? job : null);
+export const aheadRuns = (): boolean => runs() !== null;
+/** Whether the app may start a job nobody pressed Save for: none runs, and no dialog is open, where the reader is choosing. */
+export const freeForAhead = (): boolean => !aheadRuns() && !watchers.size;
 
-/** Ends the app's own job, if one runs: the switch went off, or the translator it was started with is not the reader's any more. */
-export const stopQuiet = (bookId = job?.bookId): void => { if (job?.quiet && job.bookId === bookId) job.stop(); };
+/** Ends a job the app started: the translator it was started with is not the reader's any more. */
+export const stopOwn = (): void => { if (job?.own) job.stop(); };
 
 /** A book's title in the script the reader chose. */
 function titleOf(ctx: AppContext, book: BookMeta): string {
@@ -418,7 +444,13 @@ function titleOf(ctx: AppContext, book: BookMeta): string {
 
 /** The app's own job ("Keep going as I read"), and how it ended. */
 export async function saveQuietly(ctx: AppContext, { book, plan }: { book: BookMeta; plan: Plan }): Promise<AheadProgress> {
-  const mine = startJob(ctx, book, titleOf(ctx, book), plan, true);
+  const mine = startJob(ctx, book, titleOf(ctx, book), plan, { quiet: true });
+  await mine.ended;
+  return mine.progress;
+}
+/** A book whose turn in the queue has come: like one Save was just pressed for. */
+export async function saveQueued(ctx: AppContext, { book, plan }: { book: BookMeta; plan: Plan }): Promise<AheadProgress> {
+  const mine = startJob(ctx, book, titleOf(ctx, book), plan, { own: true });
   await mine.ended;
   return mine.progress;
 }
@@ -439,12 +471,17 @@ async function runJob(ctx: AppContext, mine: Job, { todo, into, t, dict }: Plan,
     tell();
   } finally {
     sleep();
-    endedAhead(mine.bookId, { failed: mine.progress.state === 'failed', usedUp: mine.progress.state === 'failed' && usedUp(t, mine.progress.reason), missed });
+    endedAhead(mine.bookId, { failed: mine.progress.state === 'failed', full: mine.progress.full, usedUp: mine.progress.state === 'failed' && usedUp(t, mine.progress.reason), missed });
+    if (!mine.quiet && mine.progress.state === 'done') unqueue(mine.bookId);
     if (!mine.quiet) lookSoon();
     // With the dialog closed, the end is said in a line at the foot of the page: for a minute when it stopped early, and again
     // in the book's dialog, so nobody boards a plane thinking that it is done.
     const { state } = mine.progress;
-    if (!mine.quiet && !watchers.size && state !== 'stopped') ctx.toast(endingOf(mine), { ms: state === 'failed' ? 60_000 : 9000 });
+    if (!mine.quiet && !watchers.size && state !== 'stopped') {
+      const text = state === 'failed' && inQueue(mine.bookId) ? `${endingOf(mine)} ${tt(LATER)}` : endingOf(mine);
+      if (!mine.own || state !== 'failed' || text !== toldFailure) ctx.toast(text, { ms: state === 'failed' ? 60_000 : 9000 });
+      toldFailure = state === 'failed' ? text : '';
+    }
   }
 }
 
@@ -479,17 +516,24 @@ export async function openTranslateAhead(ctx: AppContext, book: BookMeta, title 
     const select = h('select.select.lib-ahead-span', { 'aria-label': tt('How far ahead') }, choices.map((c) => h('option', { value: String(c.count) }, c.label))) as HTMLSelectElement;
     const last = choices[choices.length - 1].count;
     const kept = keptAhead(book.id);
-    select.value = String((choices.find((c) => (kept ? c.count === kept.n : c.count >= 5)))?.count ?? last);
+    const has = inQueue(book.id);
+    // What the book is in the queue for; else what is kept ahead; else a few chapters.
+    select.value = String((choices.find((c) => (has ? has.to > 0 && c.count >= has.to - at : kept ? c.count === kept.n : c.count >= 5)))?.count ?? last);
     const keep = h('input.set-switch-input', { type: 'checkbox', role: 'switch', 'aria-label': tt('Keep going as I read'), 'aria-describedby': 'lib-ahead-help' }) as HTMLInputElement;
     const help = h('span.lib-ahead-help', { id: 'lib-ahead-help' });
     const line = h('p.lib-ahead-line', { role: 'status', 'aria-live': 'polite' });
     const fill = h('div.lib-bar-fill');
     const bar = h('div.lib-bar.lib-ahead-bar', { role: 'progressbar', 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-label': tt('Progress'), hidden: true }, fill);
     const go = h('button.btn.btn-primary', { type: 'button', disabled: true }) as HTMLButtonElement;
-    const stop = h('button.btn', { type: 'button', hidden: true, onclick: () => { stoppedAhead(); job?.stop(); } }, icon('stop'), tt('Stop')) as HTMLButtonElement;
-    go.append(icon('download'), tt('Save'));
-    let ready: Plan | null = null;
+    const stop = h('button.btn', { type: 'button', hidden: true, onclick: () => takeOut(book.id) }, icon('stop'), tt('Stop')) as HTMLButtonElement;
+    const list = h('ol.lib-ahead-queue', { 'aria-label': tt('Queue') });
+    const queue = h('div', { hidden: true }, h('h3.lib-ahead-head', { 'aria-hidden': 'true' }, tt('Queue')), list);
+    /** What Save would do now. `can`: a translator is in reach, so that it can start at once. */
+    let ready: (Plan & { can: boolean }) | null = null;
     let asked = 0;
+    let planning = false;
+    /** The book has a turn that will come: not one that was put in the queue without Claude, where Claude would do it now. */
+    const waits = (by?: TranslatorId): boolean => { const q = inQueue(book.id); return !!q && (by !== 'claude' || q.by === 'claude'); };
     /** The translator there is now, and the one the reader has been told of: only that one may cost them anything by itself. */
     let now: TranslatorId | undefined;
     let told: TranslatorId | undefined;
@@ -505,6 +549,7 @@ export async function openTranslateAhead(ctx: AppContext, book: BookMeta, title 
     /** What there is to do, after `said`: how the last job ended. */
     const plan = async (said = '') => {
       const mine = ++asked;
+      planning = true;
       ready = null;
       go.disabled = true;
       line.textContent = tt('Checking…');
@@ -512,36 +557,83 @@ export async function openTranslateAhead(ctx: AppContext, book: BookMeta, title 
         const dict = await ctx.dict();
         const [{ todo, saved, into }, t] = await Promise.all([planAhead(ctx, book, at, at + Number(select.value), dict), pickAhead(ctx.settings.get(), dict)]);
         const can = await canSave(t);
-        if (!alive || mine !== asked) return;
+        // Its turn may have come meanwhile: then the line says how far it is.
+        if (!alive || mine !== asked || runs()?.bookId === book.id) return;
         now = can ? t.id : undefined;
         showKeep();
-        const say = (...parts: string[]) => { line.textContent = [said, ...parts].filter(Boolean).join(' '); };
+        const say = (...parts: string[]) => {
+          line.textContent = [said, ...parts, ...(todo.length && waits(t.id) ? [tt('In the queue.'), tt(LATER)] : [])].filter(Boolean).join(' ');
+        };
         const have = saved ? ttn(saved, '{n} is saved already.', '{n} are saved already.') : '';
         if (!todo.length) { say(saved ? tt('Everything here is saved on this device.') : tt('There is nothing to translate here.')); return; }
-        if (!can) {
+        const cost = t.id === 'claude' ? tt('Claude is paid for by use, on the key it runs on.') : '';
+        if (can) {
+          const covers = t.id === 'account' ? aDayCovers(todo, language().spaced) : null;
+          say(ttn(todo.length, '{n} paragraph to translate, with {provider}.', '{n} paragraphs to translate, with {provider}.', { provider: t.label }), have,
+            cost || (t.id !== 'account' || inQueue(book.id) ? ''
+              : covers ? tt('A day’s free allowance covers about {n} of these paragraphs. What is done is kept, and the rest goes on by itself the next day, while LinguPengu is open.', { n: num(covers) })
+              : tt('It has a free allowance each day: if that runs out, what is done is kept, and the rest goes on by itself the next day, while LinguPengu is open.')));
+        } else {
           // A job that has just failed has said why. Used up for today is not a matter of connecting or signing in.
-          say(said && job?.progress.state === 'failed' ? '' : aheadUsedUp() ?? tt('No sentence translator can be reached now. Connect to the internet and sign in, then try again.'), have);
-          return;
+          say(said && job?.progress.state === 'failed' ? '' : aheadUsedUp() ?? tt('No sentence translator can be reached now. Connect to the internet and sign in, then try again.'), have, cost);
         }
-        const covers = t.id === 'account' ? aDayCovers(todo, language().spaced) : null;
-        say(ttn(todo.length, '{n} paragraph to translate, with {provider}.', '{n} paragraphs to translate, with {provider}.', { provider: t.label }), have,
-          t.id === 'claude' ? tt('Claude is paid for by use, on the key it runs on.')
-            : t.id !== 'account' ? ''
-            : covers ? tt('A day’s free allowance covers about {n} of these paragraphs. What is done is kept, and you can go on the next day.', { n: num(covers) })
-            : tt('It has a free allowance each day: if that runs out, what is done is kept, and you can go on tomorrow.'));
-        ready = { todo, into, t, dict };
+        ready = { todo, into, t, dict, can };
         told = t.id;
-        go.disabled = false;
+        update();
       } catch (e) {
         if (alive && mine === asked) line.textContent = e instanceof Error ? e.message : tt('Translation failed.');
-      }
+      } finally { if (mine === asked) planning = false; }
+    };
+
+    /** Takes a book out of the queue, and ends its job if it is the one that runs. */
+    const takeOut = (id: string) => {
+      const running = runs()?.bookId === id;
+      if (running) stoppedAhead();
+      unqueue(id);
+      if (running) job?.stop();
+    };
+    let drawn = '';
+    /** The books in the queue, the one that runs first; not when that is this one, alone: the bar and Stop say it. */
+    const drawQueue = async () => {
+      const running = runs();
+      const ids = [...new Set([...(running ? [running.bookId] : []), ...queued().map((q) => q.id)])];
+      queue.hidden = !ids.length || (running?.bookId === book.id && ids.length === 1);
+      const count = () => {
+        const at = runs();
+        const el = at && list.querySelector('.lib-ahead-count');
+        if (el) el.textContent = tt('{done} of {total} paragraphs', { done: num(at.progress.done), total: num(at.progress.total) });
+      };
+      const sign = [running?.bookId, ...ids].join('|');
+      if (sign === drawn) { count(); return; }
+      drawn = sign;
+      const books = await Promise.all(ids.map((id) => ctx.store.books.get(id)));
+      if (!alive || sign !== drawn) return;
+      const focused = [...list.querySelectorAll('button')].indexOf(document.activeElement as HTMLButtonElement);
+      list.replaceChildren(...books.flatMap((b, i) => {
+        if (!b) return [];
+        const name = b.id === book.id ? title : titleOf(ctx, b);
+        return [h('li', b.id === book.id ? { 'aria-current': 'true' } : null,
+          h('span.lib-ahead-title', { lang: isChinese() && ctx.settings.get().script === 'traditional' ? 'zh-Hant' : language().tag }, name),
+          ids[i] === running?.bookId ? h('span.lib-ahead-count') : null,
+          h('button.icon-btn', { type: 'button', 'aria-label': tt('Take “{title}” out of the queue', { title: name }), onclick: () => takeOut(b.id) }, icon('close')))];
+      }));
+      count();
+      // The row under the finger went: the next one, or the choice above.
+      if (focused >= 0) ([...list.querySelectorAll('button')][focused] ?? select).focus();
     };
 
     update = () => {
-      const running = job?.progress.state === 'running' ? job : null;
+      const other = runs();
+      const running = other?.bookId === book.id ? other : null;
+      void drawQueue();
       select.disabled = !!running;
       stop.hidden = !running;
-      go.hidden = !!running;
+      // With another book at work, or nothing to translate with now, it takes its turn; and there is nothing to press once it has one.
+      const later = !!other || ready?.can === false;
+      go.hidden = !!running || (later && waits(ready?.t.id));
+      go.disabled = !ready;
+      const label = later ? tt('Add to queue') : tt('Save');
+      if (go.textContent !== label) go.replaceChildren(icon(later ? 'plus' : 'download'), label);
       bar.hidden = !running;
       if (!running) return;
       const p = running.progress;
@@ -549,47 +641,67 @@ export async function openTranslateAhead(ctx: AppContext, book: BookMeta, title 
       fill.style.width = `${share}%`;
       bar.setAttribute('aria-valuenow', String(share));
       const counts = { done: num(p.done), total: num(p.total) };
-      line.textContent = running.bookId !== book.id ? tt('“{title}” is being translated now: {done} of {total} paragraphs. This book can go next.', { title: running.title, ...counts })
-        : p.waiting ? tt('Waiting for the connection. {done} of {total} paragraphs are saved, and it goes on by itself.', counts)
+      line.textContent = p.waiting ? tt('Waiting for the connection. {done} of {total} paragraphs are saved, and it goes on by itself.', counts)
         : tt('Saved {done} of {total} paragraphs. You can close this and go on reading, but keep LinguPengu open.', counts);
     };
     let was = job?.progress.state;
     /** What happened, then what is left to do. */
     const conclude = (j: Job) => {
       j.told = true;
-      void plan(j.bookId === book.id ? ending(j.progress) : endingOf(j));
+      void plan(j.bookId === book.id ? ending(j) : endingOf(j));
     };
+    let turn = JSON.stringify(inQueue(book.id));
     const watch = () => {
+      const now = JSON.stringify(inQueue(book.id));
+      const other = now !== turn;
+      turn = now;
+      if (runs()?.bookId === book.id) { asked++; planning = false; }
       update();
       if (was === 'running' && job && job.progress.state !== 'running') conclude(job);
+      // Its place in the queue is part of what the line says.
+      else if (other && !planning && runs()?.bookId !== book.id) void plan();
       was = job?.progress.state;
     };
     watchers.add(watch);
     offWatch = () => { watchers.delete(watch); };
     const chosen = () => (Number(select.value) === last ? 0 : Number(select.value));
-    select.addEventListener('change', () => { if (keep.checked) setAhead(book.id, { n: chosen() }); void plan(); });
+    const entry = (by?: TranslatorId) => ({ id: book.id, from: at, to: chosen() && at + chosen(), by });
+    select.addEventListener('change', () => {
+      if (keep.checked) setAhead(book.id, { n: chosen() });
+      const q = inQueue(book.id);
+      planning = false;
+      if (q) queueLast(entry(q.by));
+      if (!planning) void plan();
+    });
     keep.addEventListener('change', () => {
       if (keep.checked) setAhead(book.id, { n: chosen(), by: told });
       else {
-        forgetAhead(book.id);
-        stopQuiet(book.id);
+        switchOff(book.id);
+        if (job?.quiet && job.bookId === book.id) job.stop();
       }
       showKeep();
     });
     showKeep();
     go.addEventListener('click', () => {
-      if (!ready || job?.progress.state === 'running') return;
-      was = 'running';
+      if (!ready || runs()?.bookId === book.id) return;
+      if (aheadRuns() || !ready.can) {
+        queueLast(entry(ready.t.id));
+        if (!planning) void plan();
+        select.focus();
+        return;
+      }
+      const { t } = ready;
       pressedSave(book.id);
       showKeep();
       startJob(ctx, book, title, ready);
+      queueFirst(entry(t.id));
     });
-    if (job?.progress.state === 'running') {
+    update();
+    if (runs()?.bookId === book.id) {
       // Nothing is planned while it runs, so the translator there is now is the one that runs: turned on, the switch says of Claude
       // what it says of it at any other time.
-      now = job.by;
+      now = job!.by;
       showKeep();
-      update();
     } else if (job?.progress.state === 'failed' && job.bookId === book.id && !job.told) conclude(job);
     else void plan();
     return {
@@ -598,7 +710,7 @@ export async function openTranslateAhead(ctx: AppContext, book: BookMeta, title 
         h('label.lib-dlg-field', null, h('span', null, tt('How far ahead')), select),
         h('label.lib-ahead-keep', null, h('span', null, h('b', null, tt('Keep going as I read')), help),
           h('span.set-switch', null, keep, h('span.set-switch-track', null, h('span.set-switch-thumb')))),
-        line, bar),
+        line, bar, queue),
       footer: [stop, go],
     };
   });

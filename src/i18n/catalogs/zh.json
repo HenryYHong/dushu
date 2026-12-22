@@ -2284,7 +2284,6 @@
  "Everything here is saved on this device.": "这里的内容都已保存在此设备上。",
  "Finding new books and sync still need the internet.": "查找新书和同步仍需要联网。",
  "How far ahead": "提前翻译多少",
- "It has a free allowance each day: if that runs out, what is done is kept, and you can go on tomorrow.": "它每天有免费额度：如果用完了，已完成的部分会保留，你可以明天继续。",
  "It stopped: {reason}": "已中断：{reason}",
  "No sentence translator can be reached now. Connect to the internet and sign in, then try again.": "目前无法连接任何句子翻译器。请连接网络并登录，然后重试。",
  "No {language} voice on this device. Get one in Settings > Accessibility > Read & Speak.": "此设备上没有{language}语音。请在“设置 > 辅助功能”的朗读设置中下载。",
@@ -2330,9 +2329,7 @@
  },
  "{provider}, saved": "{provider}，已保存",
  "{texts} saved, from {books}.": "已保存{texts}，来自 {books}。",
- "“{title}” is being translated now: {done} of {total} paragraphs. This book can go next.": "正在翻译“{title}”：已完成 {done}/{total} 段。之后可以翻译这本书。",
  "To have sentences translated there too, open a book’s menu in the library before you go and choose Save translations.": "想在那里也能看到句子的翻译，出发前请在书架中打开某本书的菜单，选择“保存翻译”。",
- "A day’s free allowance covers about {n} of these paragraphs. What is done is kept, and you can go on the next day.": "每天的免费额度大约够翻译其中 {n} 段。译好的会保留，第二天可以接着翻译。",
  "Cards": "卡片",
  "Choose words with the arrow keys": "用方向键选词",
  "Fill the gap": "填空",
@@ -2384,5 +2381,13 @@
  "Mark {level} as known": "将 {level} 标为熟词",
  "Save all {n} words to flashcards": {
   "other": "把这 {n} 个词全部加入闪卡"
- }
+ },
+ "A day’s free allowance covers about {n} of these paragraphs. What is done is kept, and the rest goes on by itself the next day, while LinguPengu is open.": "每天的免费额度大约够翻译其中 {n} 段。译好的会保留，其余的会在第二天 LinguPengu 打开时自动继续。",
+ "It has a free allowance each day: if that runs out, what is done is kept, and the rest goes on by itself the next day, while LinguPengu is open.": "它每天有免费额度：如果用完了，已完成的部分会保留，其余的会在第二天 LinguPengu 打开时自动继续。",
+ "Add to queue": "加入队列",
+ "In the queue.": "已在队列中。",
+ "It goes on by itself later, while LinguPengu is open and online.": "稍后会在 LinguPengu 打开并联网时自动继续。",
+ "Queue": "队列",
+ "Take “{title}” out of the queue": "把“{title}”移出队列",
+ "{done} of {total} paragraphs": "{done}/{total} 段"
 }

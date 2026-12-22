@@ -2515,7 +2515,6 @@
  "Everything here is saved on this device.": "Qui è già tutto salvato su questo dispositivo.",
  "Finding new books and sync still need the internet.": "Per trovare nuovi libri e sincronizzare serve comunque internet.",
  "How far ahead": "Fin dove arrivare",
- "It has a free allowance each day: if that runs out, what is done is kept, and you can go on tomorrow.": "C’è una quota gratuita ogni giorno: se finisce, quello che è fatto resta e puoi continuare domani.",
  "It stopped: {reason}": "Si è interrotto: {reason}",
  "No sentence translator can be reached now. Connect to the internet and sign in, then try again.": "Al momento non si riesce a raggiungere nessun traduttore di frasi. Connettiti a internet, accedi e riprova.",
  "No {language} voice on this device. Get one in Settings > Accessibility > Read & Speak.": "Nessuna voce in {language} su questo dispositivo. Scaricane una in Impostazioni > Accessibilità, nella sezione per la lettura ad alta voce.",
@@ -2571,9 +2570,7 @@
  },
  "{provider}, saved": "{provider}, salvata",
  "{texts} saved, from {books}.": "Salvato: {texts}, da {books}.",
- "“{title}” is being translated now: {done} of {total} paragraphs. This book can go next.": "“{title}” è in traduzione: {done} paragrafi su {total}. Questo libro può essere il prossimo.",
  "To have sentences translated there too, open a book’s menu in the library before you go and choose Save translations.": "Per avere anche le frasi tradotte, prima di partire apri il menu di un libro nella libreria e scegli Salva traduzioni.",
- "A day’s free allowance covers about {n} of these paragraphs. What is done is kept, and you can go on the next day.": "La quota gratuita di un giorno basta per circa {n} di questi paragrafi. Quello che è fatto resta, e puoi continuare il giorno dopo.",
  "Cards": "Schede",
  "Choose words with the arrow keys": "Scegliere le parole con i tasti freccia",
  "Fill the gap": "Completa",
@@ -2635,5 +2632,13 @@
   "one": "Salva questa parola nelle flashcard",
   "many": "Salva tutte le {n} parole nelle flashcard",
   "other": "Salva tutte le {n} parole nelle flashcard"
- }
+ },
+ "A day’s free allowance covers about {n} of these paragraphs. What is done is kept, and the rest goes on by itself the next day, while LinguPengu is open.": "La quota gratuita di un giorno basta per circa {n} di questi paragrafi. Quello che è fatto resta, e il resto prosegue da solo il giorno dopo, con LinguPengu aperto.",
+ "It has a free allowance each day: if that runs out, what is done is kept, and the rest goes on by itself the next day, while LinguPengu is open.": "C’è una quota gratuita ogni giorno: se finisce, quello che è fatto resta e il resto prosegue da solo il giorno dopo, con LinguPengu aperto.",
+ "Add to queue": "Aggiungi alla coda",
+ "In the queue.": "In coda.",
+ "It goes on by itself later, while LinguPengu is open and online.": "Prosegue da solo più tardi, con LinguPengu aperto e online.",
+ "Queue": "Coda",
+ "Take “{title}” out of the queue": "Togli “{title}” dalla coda",
+ "{done} of {total} paragraphs": "{done} paragrafi su {total}"
 }

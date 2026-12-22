@@ -2288,7 +2288,6 @@
  "Everything here is saved on this device.": "ここの内容はすべてこのデバイスに保存されています。",
  "Finding new books and sync still need the internet.": "新しい本を探すことと同期には、引き続きインターネットが必要です。",
  "How far ahead": "どこまで先に翻訳するか",
- "It has a free allowance each day: if that runs out, what is done is kept, and you can go on tomorrow.": "毎日の無料枠があります。使い切っても翻訳済みの分は残り、明日続きから再開できます。",
  "It stopped: {reason}": "中断しました：{reason}",
  "No sentence translator can be reached now. Connect to the internet and sign in, then try again.": "現在、文の翻訳サービスに接続できません。インターネットに接続してサインインしてから、もう一度お試しください。",
  "No {language} voice on this device. Get one in Settings > Accessibility > Read & Speak.": "このデバイスには{language}の音声がありません。「設定」>「アクセシビリティ」>「読み上げコンテンツ」で入手してください。",
@@ -2334,9 +2333,7 @@
  },
  "{provider}, saved": "{provider}（保存済み）",
  "{texts} saved, from {books}.": "{books}から{texts}を保存しています。",
- "“{title}” is being translated now: {done} of {total} paragraphs. This book can go next.": "現在「{title}」を翻訳中です：{total}段落中{done}段落。この本はその次に翻訳できます。",
  "To have sentences translated there too, open a book’s menu in the library before you go and choose Save translations.": "文の翻訳も使いたいときは、出かける前にライブラリで本のメニューを開き、「翻訳を保存」を選んでください。",
- "A day’s free allowance covers about {n} of these paragraphs. What is done is kept, and you can go on the next day.": "1日の無料枠で翻訳できるのは、このうち約{n}段落です。終わった分は保存され、翌日に続きから進められます。",
  "Cards": "カード",
  "Choose words with the arrow keys": "矢印キーで単語を選ぶ",
  "Fill the gap": "穴埋め",
@@ -2388,5 +2385,13 @@
  "Mark {level} as known": "{level}を既知にする",
  "Save all {n} words to flashcards": {
   "other": "{n}語すべてをフラッシュカードに保存"
- }
+ },
+ "A day’s free allowance covers about {n} of these paragraphs. What is done is kept, and the rest goes on by itself the next day, while LinguPengu is open.": "1日の無料枠で翻訳できるのは、このうち約{n}段落です。終わった分は保存され、残りは翌日、LinguPenguを開いている間に自動で続きます。",
+ "It has a free allowance each day: if that runs out, what is done is kept, and the rest goes on by itself the next day, while LinguPengu is open.": "毎日の無料枠があります。使い切っても翻訳済みの分は残り、残りは翌日、LinguPenguを開いている間に自動で続きます。",
+ "Add to queue": "順番待ちに追加",
+ "In the queue.": "順番待ちに入っています。",
+ "It goes on by itself later, while LinguPengu is open and online.": "あとで、LinguPenguを開いていてオンラインのときに自動で続きます。",
+ "Queue": "順番待ち",
+ "Take “{title}” out of the queue": "「{title}」を順番待ちから外す",
+ "{done} of {total} paragraphs": "{total}段落中{done}段落"
 }

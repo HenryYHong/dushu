@@ -99,15 +99,16 @@ describe('when the day’s free translations are used up', () => {
     const book = await addBook(100);
     void open(book);
     // A day covers about 17,000 characters.
-    await said('100 paragraphs to translate, with Qwen (through your account). A day’s free allowance covers about 90 of these paragraphs. What is done is kept, and you can go on the next day.');
+    await said('100 paragraphs to translate, with Qwen (through your account). A day’s free allowance covers about 90 of these paragraphs. What is done is kept, and the rest goes on by itself the next day, while LinguPengu is open.');
     button('Save').click();
     // 20 requests of 40 neurons, two paragraphs in each.
-    await said(/^It stopped: Today’s free translations are used up\. They come back at \d+:\d\d [AP]M\. 40 are saved already\.$/);
+    await said(/^It stopped: Today’s free translations are used up\. They come back at \d+:\d\d [AP]M\. 40 are saved already\. In the queue\. It goes on by itself later, while LinguPengu is open and online\.$/);
     expect(sent).toBeLessThanOrEqual(22);
     close();
     void open(book);
-    await said(/^Today’s free translations are used up\. They come back at \d+:\d\d [AP]M\. 40 are saved already\.$/);
-    expect(button('Save').disabled).toBe(true);
+    await said(/^Today’s free translations are used up\. They come back at \d+:\d\d [AP]M\. 40 are saved already\. In the queue\./);
+    // It has its turn: there is nothing to press.
+    expect(document.querySelector<HTMLButtonElement>('dialog .btn-primary')!.hidden).toBe(true);
     close();
     // What is tapped still has its own share, on the server that has one for it.
     const tapped = await pickTranslator(ctx.settings.get(), await ctx.dict());
@@ -212,7 +213,8 @@ describe('with the dialog closed', () => {
     button('Save').click();
     close();
     void openTranslateAhead(ctx, other, other.title);
-    await said(`“${book.title}” is being translated now`);
+    await said(/^3 paragraphs to translate/);
+    await vi.waitFor(() => expect(document.querySelector('.lib-ahead-queue')!.textContent).toBe(`${book.title}0 of 9 paragraphs`));
     await vi.waitFor(() => expect(sent).toBeGreaterThan(0));
     reply();
     await said(new RegExp(`^Saving translations of “${book.title}” stopped: Today’s free translations are used up`));

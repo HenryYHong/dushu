@@ -39,7 +39,7 @@
    "public/samples/es/index.json"
   ]
  },
- "A day’s free allowance covers about {n} of these paragraphs. What is done is kept, and you can go on the next day.": {
+ "A day’s free allowance covers about {n} of these paragraphs. What is done is kept, and the rest goes on by itself the next day, while LinguPengu is open.": {
   "where": [
    "src/ui/library/translateAhead.ts"
   ]
@@ -445,6 +445,11 @@
  "Add to library": {
   "where": [
    "src/ui/library/paste.ts"
+  ]
+ },
+ "Add to queue": {
+  "where": [
+   "src/ui/library/translateAhead.ts"
   ]
  },
  "Add {n}": {
@@ -2822,6 +2827,11 @@
    "src/ui/reader/wordsTab.ts"
   ]
  },
+ "In the queue.": {
+  "where": [
+   "src/ui/library/translateAhead.ts"
+  ]
+ },
  "In this book": {
   "where": [
    "src/ui/popup/bookCard.ts"
@@ -2883,7 +2893,12 @@
    "src/ui/settings/data.ts"
   ]
  },
- "It has a free allowance each day: if that runs out, what is done is kept, and you can go on tomorrow.": {
+ "It goes on by itself later, while LinguPengu is open and online.": {
+  "where": [
+   "src/ui/library/translateAhead.ts"
+  ]
+ },
+ "It has a free allowance each day: if that runs out, what is done is kept, and the rest goes on by itself the next day, while LinguPengu is open.": {
   "where": [
    "src/ui/library/translateAhead.ts"
   ]
@@ -4879,6 +4894,11 @@
    "src/ui/about/about.ts"
   ]
  },
+ "Queue": {
+  "where": [
+   "src/ui/library/translateAhead.ts"
+  ]
+ },
  "Qwen (through your account)": {
   "where": [
    "src/translate/account.ts",
@@ -6185,6 +6205,11 @@
   "where": [
    "src/ui/settings/sync.ts",
    "src/ui/signIn.ts"
+  ]
+ },
+ "Take “{title}” out of the queue": {
+  "where": [
+   "src/ui/library/translateAhead.ts"
   ]
  },
  "Tap Sign in at the top. Continue with Google, use a passkey, or type your email and we send you a six-digit code. The first time makes your account, and there is no password. A passkey unlocks the way your device does: Face ID, a fingerprint, or your computer's password or PIN.": {
@@ -10308,6 +10333,11 @@
    "src/ui/review/review.ts"
   ]
  },
+ "{done} of {total} paragraphs": {
+  "where": [
+   "src/ui/library/translateAhead.ts"
+  ]
+ },
  "{first} of {total} on the first try. One word needed another look.": {
   "where": [
    "src/ui/vocab/practice.ts"
@@ -11144,11 +11174,6 @@
  "“{title}” is already in your library. The button opens it.": {
   "where": [
    "src/ui/library/findBooks.ts"
-  ]
- },
- "“{title}” is being translated now: {done} of {total} paragraphs. This book can go next.": {
-  "where": [
-   "src/ui/library/translateAhead.ts"
   ]
  },
  "“{title}” is not available right now.": {
