@@ -117,7 +117,7 @@ export function mountWordView(
   function firstGloss(ch: string, syl = '', trad = ''): string {
     const all = entriesFor(ch);
     const spelled = trad ? all.filter((e) => e.trad === trad && sameReading(e.pinyin, [syl])) : [];
-    const lead = leadGloss(entriesForReading(spelled.length ? spelled : all, [syl], ch), ch);
+    const lead = leadGloss(entriesForReading(spelled.length ? spelled : all, [syl], ch, { part: true }), ch);
     if (lead) return lead;
     const info = dict.char(ch);
     return info?.definition.split(';')[0].trim() ?? '';
@@ -423,7 +423,7 @@ export function mountWordView(
     const otherForm = !single ? (v.word === simp ? (trad && trad !== simp ? trad : '') : (simp && simp !== v.word ? simp : '')) : '';
     root.appendChild(h('header.pp-head', null,
       showBack ? h('button.icon-btn.pp-back', { onclick: back, title: tt('Back'), 'aria-label': tt('Back') }, icon('arrowLeft')) : null,
-      h('div.pp-title', null,
+      h('div.pp-title', { style: `--len:${[...v.word].length}` },
         h(`span.pp-word.zh${fixBtn && [...v.word].length === 3 ? '.pp-word-3' : fixBtn && [...v.word].length > 3 ? '.pp-word-4' : ''}`, null, v.word),
         otherForm ? h('span.pp-trad.zh', null, otherForm) : null,
       ),

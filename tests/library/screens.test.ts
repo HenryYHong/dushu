@@ -451,7 +451,7 @@ describe('settings screen', () => {
     cleanup = await mountSettings(root, {}, ctx);
     [...root.querySelectorAll<HTMLElement>('.set-seg-btn')].find((b) => b.textContent === 'Dark')!.click();
     expect(ctx.settings.get().theme).toBe('dark');
-    const sw = root.querySelector<HTMLInputElement>('.set-switch-input')!;
+    const sw = root.querySelector<HTMLInputElement>('.set-switch-input[aria-label="Color pinyin by tone"]')!;
     sw.checked = !sw.checked;
     sw.dispatchEvent(new Event('change'));
     expect(ctx.settings.get().toneColors).toBe(false);

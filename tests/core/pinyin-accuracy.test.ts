@@ -205,8 +205,8 @@ describe('the lead sense is the one a reader needs', () => {
     ['太', 'tai4', /^too; excessively/], ['頓', 'dun4', /^classifier for meals/], ['外道', 'wai4 dao4', /^heretics/],
     ['南山', 'nan2 shan1', /^the southern mountain/], ['衝', 'chong1', /^to charge/], ['郎', 'lang2', /^young man/], ['閨', 'gui1', /^women's chamber/], ['咧', 'lie5', /^\(sentence-final particle/],
     ['刺', 'ci4', /^to stab/], ['引', 'yin3', /^to lead/], ['計', 'ji4', /^plan; scheme/], ['奏', 'zou4', /^to report to the emperor/], ['漢', 'han4', /^the Han dynasty/],
-    ['左右', 'zuo3 you4', /^attendants/], ['伏', 'fu2', /^to lie in ambush/], ['表', 'biao3', /^memorial/], ['縱', 'zong4', /^even if/], ['靈', 'ling2', /^spirit/], ['辭', 'ci2', /^to take leave/],
-    ['圖', 'tu2', /^to plot/], ['討', 'tao3', /^to demand/], ['然', 'ran2', /^so; thus/], ['號', 'hao4', /^signal/], ['領', 'ling3', /^to lead/], ['帶', 'dai4', /^to bring/], ['照', 'zhao4', /^to shine/],
+    ['左右', 'zuo3 you4', /^attendants/], ['伏', 'fu2', /^to lie in ambush/], ['表', 'biao3', /^watch/], ['縱', 'zong4', /^even if/], ['靈', 'ling2', /^spirit/], ['辭', 'ci2', /^to take leave/],
+    ['圖', 'tu2', /^to plot/], ['討', 'tao3', /^to demand/], ['然', 'ran2', /^so; thus/], ['號', 'hao4', /^number/], ['領', 'ling3', /^to lead/], ['帶', 'dai4', /^to bring/], ['照', 'zhao4', /^to shine/],
     ['陽', 'yang2', /^sun/], ['分付', 'fen1 fu4', /^to instruct/], ['縫', 'feng2', /^to sew/], ['氣', 'qi4', /^breath/], ['節', 'jie2', /^festival/], ['老娘', 'lao3 niang2', /^I \(said by a woman/], ['更', 'geng1', /^watch of the night/], ['嘗', 'chang2', /^to taste/], ['无人', 'wu2 ren2', /^nobody/],
     ['奉', 'feng4', /^to receive \(an order\)/], ['于', 'yu2', /^in; at; on/], ['伙', 'huo3', /^group; gang/],
     // a variant spelling says what it stands for

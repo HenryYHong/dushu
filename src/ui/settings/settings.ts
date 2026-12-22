@@ -115,6 +115,7 @@ export const mount: MountFn = (root, params, ctx) => {
   const learning = learningControls(ctx);
   const reviewButtons = add(segmented('reviewButtons', tt('Flashcard buttons'), [
     { value: 'simple', label: tt('Simple') }, { value: 'detailed', label: tt('Detailed') }], set('reviewButtons')));
+  const bothWays = add(toggle('reviewBothWays', tt('Cards ask both ways'), set('reviewBothWays')));
   const language = group(tt('Learning'), null,
     row(tt('Your language'), tt('The app is shown in it, and sentences are translated into it.'), learning.own, 'set-ui-lang'),
     row(tt('Reading in'), tt('Each language keeps its own library, words and settings, and syncs them on its own.'),
@@ -123,6 +124,7 @@ export const mount: MountFn = (root, params, ctx) => {
     more('learning', [
       row(tt('Languages you are learning'), tt('These come first when you switch languages.'), learning.langs),
       row(tt('Flashcard buttons'), tt('Simple asks if you remembered: Forgot or Got it. Detailed has Anki’s four, Again, Hard, Good and Easy, each with when the card comes back. This device’s choice.'), reviewButtons),
+      row(tt('Cards ask both ways'), tt('Once you have learned a word, every other review shows its meaning and its sentence with a gap, and you recall the word.'), bothWays),
       row(tt('Welcome screen'), tt('Choose your languages, translation language and goal again, step by step.'), learning.welcome),
       row(tt('Walkthrough'), tt('A tour of the library, then of the reader the next time you open a book.'), learning.walkthrough),
     ], opened('learning')));

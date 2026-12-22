@@ -579,6 +579,10 @@ def contraction_sense(gloss):
     if not m:
         return None
     pieces = m.group(1).strip()
+    # "contraction of a (to) + o m sg (the)": each piece has its own meaning, and together they say "to the".
+    each = re.match(r'^(.+?)\) (?:\+|and) [^()]+? ?\(([^(),]+)', m.group(3) or '')
+    if each and each.group(1).count('(') == each.group(1).count(')'):
+        return ['contraction of ' + pieces], [each.group(1) + ' ' + each.group(2).strip()]
     meaning = (m.group(2) or m.group(3) or m.group(4) or '').strip()
     meaning = re.sub(r'^[“"\']|[”"\']$', '', meaning)
     meaning = meaning.replace("' or '", ', ').replace('” or “', ', ')

@@ -2626,5 +2626,14 @@
  "In the dictionary": "Dans le dictionnaire",
  "Show more": "Afficher plus",
  "Look up any word in Vocabulary: type the word, its pinyin or its meaning. It works offline too.": "Cherchez n’importe quel mot dans Vocabulaire : tapez le mot, son pinyin ou son sens. Cela marche aussi hors ligne.",
- "Look up any word in Vocabulary: type the word or its meaning. It works offline too.": "Cherchez n’importe quel mot dans Vocabulaire : tapez le mot ou son sens. Cela marche aussi hors ligne."
+ "Look up any word in Vocabulary: type the word or its meaning. It works offline too.": "Cherchez n’importe quel mot dans Vocabulaire : tapez le mot ou son sens. Cela marche aussi hors ligne.",
+ "Cards ask both ways": "Cartes dans les deux sens",
+ "Hiding pinyin up to a level doesn’t mark its words as known, so they count as new here.": "Masquer le pinyin jusqu’à un niveau ne marque pas ses mots comme connus : ils comptent donc ici comme nouveaux.",
+ "Once you have learned a word, every other review shows its meaning and its sentence with a gap, and you recall the word.": "Une fois un mot appris, une révision sur deux montre son sens et sa phrase avec un trou, et c’est à vous de retrouver le mot.",
+ "Mark {level} as known": "Marquer {level} comme connu",
+ "Save all {n} words to flashcards": {
+  "one": "Ajouter ce mot aux cartes mémoire",
+  "many": "Ajouter les {n} mots aux cartes mémoire",
+  "other": "Ajouter les {n} mots aux cartes mémoire"
+ }
 }

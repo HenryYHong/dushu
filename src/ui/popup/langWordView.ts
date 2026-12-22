@@ -108,7 +108,7 @@ export function mountLangWordView(
   }
 
   async function toggleKnown(lu: WordLookup) {
-    if (store.known.has(lu.key)) await store.known.remove([lu.key]);
+    if (store.known.has(lu.key, true)) await store.known.remove([lu.key]);
     else await store.known.add([lu.key]);
   }
 
@@ -221,7 +221,7 @@ export function mountLangWordView(
     let wasSaved: boolean | undefined;
     let wasKnown: boolean | undefined;
     const sync = () => {
-      const saved = store.vocab.has(lu.key);
+      const saved = store.vocab.has(lu.key, true);
       if (saved !== wasSaved) {
         saveBtn.replaceChildren(icon(saved ? 'starFill' : 'star'));
         if (saved && wasSaved === false) popIcon(saveBtn);
@@ -229,7 +229,7 @@ export function mountLangWordView(
       }
       saveBtn.setAttribute('aria-pressed', String(saved));
       saveBtn.title = saved ? tt('Remove from saved words (S)') : tt('Save word (S)');
-      const known = store.known.has(lu.key);
+      const known = store.known.has(lu.key, true);
       const learned = known && store.known.isAuto(lu.key);
       if (known && wasKnown === false) popIcon(knownBtn);
       wasKnown = known;

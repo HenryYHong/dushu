@@ -5,7 +5,7 @@ import type {
 import { hanBefore, moveByPercent, placeAt, textHan } from '../core/place';
 import { bookKey, canonical, mergeLookups, olderKeys, progressWire } from '../core/syncKeys';
 import { cleanFix, fixId } from '../core/fixRecord';
-import { sanitizeSrs, schedule } from '../core/srs';
+import { isDue, sanitizeSrs, schedule } from '../core/srs';
 import { sniffRaster } from '../import/imageType';
 import { countHan as countLetters } from '../import/han';
 import { TABLES, createIdbBackend, createMemoryBackend, friendlyError, type Backend, type Table } from './db';
@@ -662,10 +662,10 @@ export async function openStore(name = 'dushu', opts: { idbTimeoutMs?: number } 
       },
       async due(now) {
         const all = await db.getAll<VocabItem>('vocab');
-        return all.filter((v) => v.srs.due <= now).sort((a, b) => a.srs.due - b.srs.due);
+        return all.filter((v) => isDue(v.srs, now)).sort((a, b) => a.srs.due - b.srs.due);
       },
-      has(word) {
-        return vocabKeys.has(word) || (normalizerSet && vocabNorm.has(norm(word)));
+      has(word, exact = false) {
+        return vocabKeys.has(word) || (!exact && normalizerSet && vocabNorm.has(norm(word)));
       },
       review(id, grade: Grade, now) {
         return exclusive(async () => {
@@ -776,7 +776,7 @@ export async function openStore(name = 'dushu', opts: { idbTimeoutMs?: number } 
     },
 
     known: {
-      has: (word) => knownWords.has(word) || (normalizerSet && knownNorm.has(norm(word))),
+      has: (word, exact = false) => knownWords.has(word) || (!exact && normalizerSet && knownNorm.has(norm(word))),
       async add(words, opts = {}) {
         const auto = !!opts.auto;
         // Reading never overrides the person: a word they marked (or one already learned) is left as it is.

@@ -2747,5 +2747,15 @@
  "In the dictionary": "В словаре",
  "Show more": "Показать ещё",
  "Look up any word in Vocabulary: type the word, its pinyin or its meaning. It works offline too.": "В разделе «Мои слова» можно найти любое слово: введите само слово, его пиньинь или значение. Работает и без интернета.",
- "Look up any word in Vocabulary: type the word or its meaning. It works offline too.": "В разделе «Мои слова» можно найти любое слово: введите само слово или его значение. Работает и без интернета."
+ "Look up any word in Vocabulary: type the word or its meaning. It works offline too.": "В разделе «Мои слова» можно найти любое слово: введите само слово или его значение. Работает и без интернета.",
+ "Cards ask both ways": "Карточки спрашивают в обе стороны",
+ "Hiding pinyin up to a level doesn’t mark its words as known, so they count as new here.": "Если скрыть пиньинь до какого-то уровня, его слова не становятся знакомыми, поэтому здесь они считаются новыми.",
+ "Once you have learned a word, every other review shows its meaning and its sentence with a gap, and you recall the word.": "Когда слово выучено, при каждом втором повторении показываются его значение и предложение с пропуском, а вы вспоминаете слово.",
+ "Mark {level} as known": "Отметить слова {level} как знакомые",
+ "Save all {n} words to flashcards": {
+  "one": "Сохранить {n} слово в карточки",
+  "few": "Сохранить все {n} слова в карточки",
+  "many": "Сохранить все {n} слов в карточки",
+  "other": "Сохранить все {n} слова в карточки"
+ }
 }

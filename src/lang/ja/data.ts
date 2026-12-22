@@ -12,6 +12,7 @@
 //   "k0,2;r1" (the sense applies only to those kanji and kana forms).
 // kanji.tsv.gz: kanji \t strokes \t grade \t old JLPT level \t frequency rank \t on \t kun \t nanori \t meanings ("|").
 
+import { leadSense } from './leadSense';
 import { escapeRegExp, type GlossQuery } from '../../core/dictSearch';
 import { isAllKana } from './kana';
 
@@ -284,7 +285,7 @@ export class Jmdict {
     }
     const common = kanji.some((f) => f.common) || kana.some((f) => f.common);
     const uk = !kanji.length || !!senses[0]?.tags.includes('uk') || kanji.every((f) => f.flags.includes(SEARCH_ONLY));
-    e = { id, kanji, kana, level: level && level >= 1 && level <= 5 ? level : undefined, senses, common, uk, pos };
+    e = leadSense({ id, kanji, kana, level: level && level >= 1 && level <= 5 ? level : undefined, senses, common, uk, pos });
     if (this.cache.size > 20000) this.cache.clear();
     this.cache.set(id, e);
     return e;

@@ -130,7 +130,7 @@
  "escribir|verb": "to write|to correspond",
  "clase|noun": "kind, class",
  "juego|noun": "game",
- "coche|noun": "carriage, car",
+ "coche|noun": "car, carriage",
  "meter|verb": "to put in|to get into",
  "tierra|noun": "land, earth",
  "mayor|adjective": "greater, older",
@@ -268,7 +268,7 @@
  "provocar|verb": "to provoke, cause",
  "acostumbrar|verb": "to accustom|to get used to",
  "efectivo|adjective": "effective, actual",
- "móvil|noun": "motive",
+ "móvil|noun": "cell phone, motive",
  "personaje|noun": "character",
  "vaso|noun": "glass",
  "corriente|adjective": "common, ordinary",
@@ -669,5 +669,6 @@
  "+hacer sonar": "to make sound",
  "-dar algo": null,
  "+a sus anchas": "at ease",
- "+poner en marcha": "to set in motion, start"
+ "+poner en marcha": "to set in motion, start",
+ "detente|noun": "stop!"
 }

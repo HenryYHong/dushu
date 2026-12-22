@@ -5,6 +5,7 @@
 // new words can be met before it is read. ARCHITECTURE.md 5.3.
 import type { AppContext, BookMeta, VocabItem } from '../../types';
 import { wordShare, type ChapterWord, type ChapterWords } from '../../core/chapterWords';
+import { countsAsKnown } from '../../core/madeOfKnown';
 import { formatSyllable } from '../../core/pinyin';
 import { h } from '../dom';
 import { icon } from '../icons';
@@ -15,6 +16,7 @@ import { levelLabel, levelScheme } from '../../lang/labels';
 import { langVocabItem, safeLookup, shortGlossOf } from '../../lang/words';
 import { foldSearch } from '../vocab/model';
 import { openPractice } from '../vocab/practice';
+import { levelRange, markLevelKnown } from '../vocab/markLevel';
 import { PRACTICE_SIZE, practiceRow } from '../review/learning';
 import type { LangEngine, WordEntry, WordLookup } from '../../lang/types';
 import { isGrammarWord } from '../../lang/grammarWords';
@@ -46,14 +48,36 @@ export interface WordsTab {
   dispose(): void;
 }
 
+/** The meaning of a person's name in the dictionary: a surname, or years. */
+const PERSON = /^surname |\((?:c\. ?)?\d{3,4}(?:\s*[-–]|\))/;
+
 type Show = 'new' | 'all';
 type Order = 'often' | 'first';
 
 /** A share as the app's language writes it: 75% in English, 75 % in French. */
 const percent = (pct: number) => new Intl.NumberFormat(uiLocale(), { style: 'percent' }).format(pct / 100);
 
-/** Words gone through in Practice since the app opened, by book and chapter: the next run goes on from there. */
-const practiced = new Map<string, Set<string>>();
+/** Words gone through in Practice, by book and chapter: the next run goes on from there, also after the app was closed. */
+const PRACTICED_KEY = 'dushu.practiced.v1';
+/** Chapters remembered, the latest. */
+const PRACTICED_MAX = 40;
+let practicedMap: Map<string, Set<string>> | null = null;
+function practiced(): Map<string, Set<string>> {
+  if (practicedMap) return practicedMap;
+  practicedMap = new Map();
+  try {
+    const kept: unknown = JSON.parse(localStorage.getItem(PRACTICED_KEY) ?? '[]');
+    if (Array.isArray(kept)) for (const [k, ids] of kept as [string, string[]][]) if (typeof k === 'string' && Array.isArray(ids)) practicedMap.set(k, new Set(ids));
+  } catch { /* none kept */ }
+  return practicedMap;
+}
+function keepPracticed(key: string): void {
+  const map = practiced();
+  const own = map.get(key);
+  if (own) { map.delete(key); if (own.size) map.set(key, own); }
+  while (map.size > PRACTICED_MAX) map.delete(map.keys().next().value!);
+  try { localStorage.setItem(PRACTICED_KEY, JSON.stringify([...map].map(([k, ids]) => [k, [...ids]]))); } catch { /* full or blocked: until the app closes */ }
+}
 
 export function createWordsTab(ctx: AppContext, book: BookMeta, src: TocWords, opts: { text(s: string): string; rowH: number; chapterTitle(i: number): string }): WordsTab {
   const store = ctx.store;
@@ -68,6 +92,8 @@ export function createWordsTab(ctx: AppContext, book: BookMeta, src: TocWords, o
   const glosses = new Map<string, string>();
 
   const isKnown = (w: ChapterWord) => store.known.has(w.key) || store.known.has(w.word);
+  /** Not new to the reader: known, or made of words that are (不是, 八点). Its check still says what was marked. */
+  const notNew = (w: ChapterWord) => isKnown(w) || countsAsKnown(store, ctx.dictSync(), !engine)(w.key);
   const isSaved = (w: ChapterWord) => store.vocab.has(w.key) || store.vocab.has(w.word);
   const engine = activeEngine();
   /** Another language: each word's lookup once (its meaning, reading and level), read in the sentence it first comes up in and as
@@ -185,10 +211,11 @@ export function createWordsTab(ctx: AppContext, book: BookMeta, src: TocWords, o
   tab.window = windowed(list, row, () => tab.rove);
 
   /** The words of this chapter that Practice has gone through. */
+  const practicedAt = () => `${book.id}|${index}`;
   function through(): Set<string> {
-    const key = `${book.id}|${index}`;
-    let s = practiced.get(key);
-    if (!s) practiced.set(key, s = new Set());
+    const key = practicedAt();
+    let s = practiced().get(key);
+    if (!s) practiced().set(key, s = new Set());
     return s;
   }
 
@@ -211,7 +238,7 @@ export function createWordsTab(ctx: AppContext, book: BookMeta, src: TocWords, o
 
   /**
    * The words a run takes: the first listed that have a meaning, and not the small words of grammar, which are the most frequent of
-   * all. With a word looked for, or little else in the list, those count too. Words gone through since the app opened are not
+   * all. With a word looked for, or little else in the list, those count too. Words gone through already are not
    * taken again until the list is through.
    */
   function toPractice(): VocabItem[] {
@@ -221,7 +248,8 @@ export function createWordsTab(ctx: AppContext, book: BookMeta, src: TocWords, o
         if (out.length === PRACTICE_SIZE) break;
         if (!grammar && isGrammarWord(w.key, engine ? lookupOf(w) : undefined)) continue;
         const v = itemOf(w);
-        if (v?.gloss && !through().has(v.id)) out.push(v);
+        // A name is not a word to learn: 许地山, a writer (1893-1941).
+        if (v?.gloss && !through().has(v.id) && !(!engine && PERSON.test(v.gloss))) out.push(v);
       }
       return out;
     };
@@ -233,11 +261,13 @@ export function createWordsTab(ctx: AppContext, book: BookMeta, src: TocWords, o
     let items = toPractice();
     if (!items.length && through().size) {
       through().clear();
+      keepPracticed(practicedAt());
       items = toPractice();
     }
     if (!items.length) return;
     openPractice(ctx, items.map(practiceRow), text(opts.chapterTitle(index)), (done) => {
       for (const r of done) through().add(r.id);
+      keepPracticed(practicedAt());
       return toPractice().map(practiceRow);
     });
   }
@@ -270,7 +300,7 @@ export function createWordsTab(ctx: AppContext, book: BookMeta, src: TocWords, o
     share.textContent = '';
     if (!data) return;
     if (!data.total) { share.appendChild(h('p.rd-words-note', null, engine ? tt('No words in this chapter.') : tt('No Chinese words in this chapter.'))); return; }
-    const s = wordShare(data, isKnown);
+    const s = wordShare(data, notNew);
     const pct = Math.floor((s.known / s.total) * 100);
     // The share is in bold inside the sentence: the sentence is translated whole and cut where {percent} stands.
     const [before, after = ''] = tt('{percent} of the words in this chapter are ones you know.').split('{percent}');
@@ -283,7 +313,13 @@ export function createWordsTab(ctx: AppContext, book: BookMeta, src: TocWords, o
         : !often ? ttn(fresh, '{n} new word.', '{n} new words.')
           : ttn(often, '{words}, {n} of them comes up 3 or more times.', '{words}, {n} of them come up 3 or more times.', { words: ttn(fresh, '{n} new word', '{n} new words') })),
     );
-    if (!store.known.count()) {
+    // The pinyin shown up to a level is about reading aloud and marks no word known: the reader who chose it finds HSK 1 here as new.
+    const { pinyin, hskThreshold } = ctx.settings.get();
+    if (!engine && !store.known.count() && pinyin === 'hsk') {
+      share.append(h('p.rd-words-note', null, tt('Hiding pinyin up to a level doesn’t mark its words as known, so they count as new here.')),
+        h('button.btn.btn-sm.rd-words-mark', { type: 'button', onclick: () => void markLevelKnown(ctx, hskThreshold, '', () => share.isConnected) },
+          icon('check'), tt('Mark {level} as known', { level: levelRange(hskThreshold) })));
+    } else if (!store.known.count()) {
       // HSK and JLPT are names of levels; elsewhere the scheme is just "Level" (A1 to C2), and "Level levels" says it twice.
       const s = levelScheme();
       share.appendChild(h('p.rd-words-note', null, s === 'HSK' ? tt('Mark words you know with the check, or mark whole HSK levels as known in Vocabulary.')
@@ -306,7 +342,7 @@ export function createWordsTab(ctx: AppContext, book: BookMeta, src: TocWords, o
     if (engine && f) { try { asKey = foldSearch(engine.normalize(raw)); } catch { /* no key for it */ } }
     const numbered = (w: ChapterWord) => w.pinyin.join('').toLowerCase().replace(/[0-5]/g, '');
     shown = data.words.filter((w) => {
-      if (show === 'new' && isKnown(w)) return false;
+      if (show === 'new' && notNew(w)) return false;
       if (!q) return true;
       const key = foldSearch(w.key);
       return foldSearch(w.word).includes(f) || key.includes(f) || foldSearch(text(w.word)).includes(f) || (!!asKey && key === asKey)

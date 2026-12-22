@@ -2387,5 +2387,12 @@
  "In the dictionary": "사전",
  "Show more": "더 보기",
  "Look up any word in Vocabulary: type the word, its pinyin or its meaning. It works offline too.": "단어장에서 어떤 단어든 찾을 수 있어요. 단어, 병음, 뜻 중 하나를 입력하세요. 오프라인에서도 돼요.",
- "Look up any word in Vocabulary: type the word or its meaning. It works offline too.": "단어장에서 어떤 단어든 찾을 수 있어요. 단어나 뜻을 입력하세요. 오프라인에서도 돼요."
+ "Look up any word in Vocabulary: type the word or its meaning. It works offline too.": "단어장에서 어떤 단어든 찾을 수 있어요. 단어나 뜻을 입력하세요. 오프라인에서도 돼요.",
+ "Cards ask both ways": "카드를 양방향으로 묻기",
+ "Hiding pinyin up to a level doesn’t mark its words as known, so they count as new here.": "어느 급수까지 병음을 숨겨도 그 단어가 아는 단어로 표시되지는 않아요. 그래서 여기서는 새 단어로 세요.",
+ "Once you have learned a word, every other review shows its meaning and its sentence with a gap, and you recall the word.": "단어를 익힌 뒤에는 복습 두 번 중 한 번은 뜻과 빈칸이 있는 문장이 나오고, 단어를 떠올리면 돼요.",
+ "Mark {level} as known": "{level} 단어를 아는 단어로 표시",
+ "Save all {n} words to flashcards": {
+  "other": "단어 {n}개를 모두 플래시카드에 저장"
+ }
 }

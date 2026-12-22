@@ -3,6 +3,8 @@
 // until there is a number, and while no word is marked known (every book would say 0%).
 import type { AppContext, BookMeta } from '../../types';
 import { buildLexicon } from '../../core/lexicon';
+import { countsAsKnown } from '../../core/madeOfKnown';
+import { isChinese } from '../../lang/active';
 import { cachedSample, keepSample, knownShare, readCache, sampleBook, sampleKey, type BookSample } from '../../core/bookWords';
 import { h } from '../dom';
 import { num, tt, ttm } from '../../i18n';
@@ -31,7 +33,7 @@ export function createBookShares(ctx: AppContext, opts: { delayMs?: number } = {
   /** The samples this device kept, read once. */
   let kept: Record<string, BookSample> | null = null;
 
-  const isKnown = (w: string) => store.known.has(w);
+  const isKnown = (w: string) => countsAsKnown(store, ctx.dictSync(), isChinese())(w);
 
   function text(bookId: string): string {
     // What this device counted last time shows at once; the background pass checks it is still current.

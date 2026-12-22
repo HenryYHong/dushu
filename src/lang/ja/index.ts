@@ -1,3 +1,4 @@
+import { KANA_MEANS } from './leadSense';
 import { ttx } from '../../i18n';
 import { anyCapitals, bestSense, cleanQuery, glossQuery, searchedSense } from '../../core/dictSearch';
 // The Japanese engine: IPADIC morphemes (ipadic.ts) grouped into learner words (words.ts), keyed and defined by JMdict,
@@ -1654,6 +1655,9 @@ class JaEngine implements LangEngine {
       out.push({ e, score, kanji, kana, read });
     }
     out.sort((x, y) => y.score - x.score || x.e.id - y.e.id);
+    const meant = KANA_MEANS[form];
+    const at = meant ? out.findIndex((r) => r.e.senses.some((s) => s.glosses.some((g) => meant.test(g)))) : -1;
+    if (at > 0) { out[at].score = Math.max(out[at].score, out[0].score); out.unshift(...out.splice(at, 1)); }
     return out;
   }
 

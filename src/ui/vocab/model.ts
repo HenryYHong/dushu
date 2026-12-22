@@ -1,6 +1,6 @@
 // Pure logic for the vocabulary screen: search, sort, due labels, context excerpts, exports.
 // No DOM here so it can be tested in Node.
-import { formatInterval } from '../../core/srs';
+import { dueIn, formatInterval, isDue } from '../../core/srs';
 import { formatPinyin } from '../../core/pinyin';
 import { dayOf } from '../../core/activity';
 import { activeEngine, isChinese, lang, langId } from '../../lang/active';
@@ -103,10 +103,10 @@ export interface DueLabel { text: string; state: 'new' | 'due' | 'later' }
 
 /** "New", "Due now" or "Due in 3d". */
 export function dueLabel(item: VocabItem, now: number): DueLabel {
-  if (item.srs.due <= now) {
+  if (isDue(item.srs, now)) {
     return item.srs.reps === 0 && !item.srs.last ? { text: tt('New'), state: 'new' } : { text: tt('Due now'), state: 'due' };
   }
-  return { text: tt('Due in {when}', { when: formatInterval(item.srs.due - now) }), state: 'later' };
+  return { text: tt('Due in {when}', { when: formatInterval(dueIn(item.srs, now)) }), state: 'later' };
 }
 
 export interface ContextParts { before: string; match: string; after: string }

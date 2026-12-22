@@ -49,6 +49,35 @@ export function sanitizeSrs(v: unknown, now: number): SrsState {
   return out;
 }
 
+/** The hour a new day of reviews starts: what is learned at 1 a.m. still belongs to the evening before. */
+const DAY_STARTS = 4;
+const HOUR = 3_600_000;
+
+/** The start of the day of reviews `at` falls in, on this device's clock. */
+export function reviewDay(at: number): number {
+  const d = new Date(at);
+  if (d.getHours() < DAY_STARTS) d.setDate(d.getDate() - 1);
+  return d.setHours(DAY_STARTS, 0, 0, 0);
+}
+
+/**
+ * From when a card can be reviewed. A learning step is minutes, and counts to the minute. An interval of days counts days: a word
+ * learned last night is there this morning, not at the same clock time, and flying east loses none. Worked out when asked
+ * (`due` stays the exact time), so cards kept before, and devices on an older version, need nothing changed.
+ */
+export function dueFrom(s: SrsState): number {
+  if (isLearning(s)) return s.due;
+  // Never within four hours: a card graded at 3:50 a.m. would be back ten minutes later.
+  return Math.min(s.due, Math.max(reviewDay(s.due), (s.last ?? 0) + DAY_STARTS * HOUR));
+}
+
+export const isDue = (s: SrsState, now: number): boolean => dueFrom(s) <= now;
+
+/** How long until a card can be reviewed, in ms: whole days for an interval of days ("Due in 1d" the evening before). */
+export function dueIn(s: SrsState, now: number): number {
+  return isLearning(s) ? s.due - now : Math.max(1, Math.round((reviewDay(s.due) - reviewDay(now)) / DAY)) * DAY;
+}
+
 /** True while the card is new or relearning (still on minute steps). */
 export function isLearning(s: SrsState): boolean { return s.interval <= 0; }
 

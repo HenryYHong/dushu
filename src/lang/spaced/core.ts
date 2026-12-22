@@ -7,6 +7,7 @@
 // follows the cut names a key to try (what precedes the cut plus what the rule removed). Spanish has 600,000 forms; this
 // keeps them in 0.15 MB and a few thousand short arrays.
 import { fetchDataBytes } from '../../core/dataFetch';
+import { SPOKEN } from './spoken';
 import { FRINGE, PLACE, anyCapitals, bestSense, cleanQuery, escapeRegExp, searchedSense, glossHas, glossQuery, glossScore, type GlossQuery } from '../../core/dictSearch';
 import type { Token } from '../../types';
 import type { LangEngine, LangId, Sense, WordEntry, WordLookup } from '../types';
@@ -627,7 +628,30 @@ const ARTICLE: Partial<Record<LangId, RegExp>> = {
 };
 
 /** A sense of a trade: never the everyday one. */
-const TRADE = /comput|philatel|physics|chemistry|physiolog|geometry|mathematics|heraldry|metrology|entomology|martial arts|video game|technical|jargon/i;
+const TRADE = /comput|philatel|physics|chemistry|physiolog|geometry|mathematics|heraldry|metrology|entomology|martial arts|video game|technical|jargon|medicine|patholog|typograph|meteorolog|alchemy|euphemis/i;
+
+/** The meanings a short meaning or a gloss names, folded: "to leave, break (up)" -> leave, break. */
+function namedMeanings(text: string): string[] {
+  let t = text;
+  for (let was = ''; was !== t;) { was = t; t = t.replace(/\([^()]*\)|\[[^[\]]*\]/g, ' '); }
+  return t.toLowerCase().split(/[,;:|]|\. /).map((x) => x.replace(/["“”.!?]/g, ' ').replace(/\s+/g, ' ').trim().replace(/^(?:to|an?|the) (?=\S)/, '')).filter(Boolean);
+}
+
+/** Labels that put a sense outside the words of today. How a word is used in talk or in one country is still the word: машина "car" {colloquial}. */
+const PAST = /archaic|obsolete|dated|rare\b|dialect|historical/i;
+
+/** Words whose sections the treebanks do not tell apart, or tell wrong for books: the kind of word a reader means by the spelling. */
+const LEADING_KIND: Partial<Record<LangId, Readonly<Record<string, string>>>> = {
+  es: { médico: 'noun' },
+  fr: { hé: 'interjection', salut: 'interjection' },
+  de: { endlich: 'adverb', ziemlich: 'adverb' },
+  it: { presto: 'adverb', medico: 'noun', ospite: 'noun', autista: 'noun', ufficiale: 'noun' },
+  pt: { tu: 'pronoun', quarto: 'noun', menos: 'adverb', obrigado: 'interjection' },
+  ru: { ага: 'interjection' },
+};
+
+/** A gloss this long is an explanation ("translated as “to like”, analyzable in structure as…"): saying the word somewhere in it is not enough. */
+const LONG_GLOSS = 60;
 
 /** A phrase as it is written: its key has a space after an elision (à l' heure), which is how segment() cuts it. */
 const phraseText = (p: Phrase): string => (p.written ?? p.key).replace(/' /g, "'");
@@ -1057,7 +1081,23 @@ export class SpacedEngine implements LangEngine {
         if (self && c.score! > self.score! - 0.5) c.score = self.score! - 0.5;
       }
     }
-    return [...best.values()].sort((a, b) => b.score! - a.score! || a.e - b.e);
+    const list = [...best.values()].sort((a, b) => b.score! - a.score! || a.e - b.e);
+    const kind = f ? LEADING_KIND[this.lang.id]?.[f] : undefined;
+    if (kind && list.length > 1 && d.key[list[0].e] === f && d.pos[list[0].e] !== kind) {
+      const at = list.findIndex((c) => c.desc < 0 && d.key[c.e] === f && d.pos[c.e] === kind);
+      if (at > 0) { list[at].score = list[0].score! + 0.01; list.unshift(...list.splice(at, 1)); }
+    }
+    // Of two words of one spelling and kind that score alike, the one that means what the spelling usually does (its short meaning)
+    // leads: avocat "lawyer" before the avocado, palla "ball" before the cloth over a chalice.
+    const top = list[0];
+    if (top && list.length > 1) {
+      let at = 0;
+      for (let i = 1; i < list.length && list[i].score === top.score; i++) {
+        if (list[i].desc === top.desc && d.key[list[i].e] === d.key[top.e] && d.pos[list[i].e] === d.pos[top.e] && this.saysHint(list[i].e) > this.saysHint(list[at].e)) at = i;
+      }
+      if (at) list.unshift(...list.splice(at, 1));
+    }
+    return list;
   }
 
   /**
@@ -2519,6 +2559,10 @@ export class SpacedEngine implements LangEngine {
       named = !!ctx.token.name;
     } else if (ctx?.sentence && ctx.sentence.includes(surface)) {
       const tok = this.segment(ctx.sentence).find((t) => t.text === surface && t.kind === 'word');
+      // A phrase the sentence writes in several words, or as part of a longer one, is still that phrase.
+      const whole = tok ? null : this.phraseNamed(surface);
+      const phrase = whole && this.phraseEntry(whole);
+      if (phrase) return { surface, key: phrase.head, entries: [phrase] };
       known = tok ? this.chosen.get(tok) : undefined;
       a = known?.a ?? this.analyze(surface);
       chosen = known ? known.c : a.cands[0];
@@ -2643,23 +2687,67 @@ export class SpacedEngine implements LangEngine {
     return notes;
   }
 
+  private hintSaid = new Map<number, number>();
+  /** Whether an entry has a sense that says its short meaning: 2 for the first meaning named there, 1 for the second. */
+  private saysHint(e: number): number {
+    if (this.lang.id === 'en') return 0;
+    let v = this.hintSaid.get(e);
+    if (v === undefined) {
+      const [first, second] = namedMeanings(this.data.hint[e] ?? '');
+      const has = (m: string | undefined): boolean => !!m && this.data.parseSenses(e).some((s) => !s.notes?.some((n) => PAST.test(n)) && s.glosses.some((g) => namedMeanings(g).includes(m)));
+      v = has(first) ? 2 : has(second) ? 1 : 0;
+      this.hintSaid.set(e, v);
+    }
+    return v;
+  }
+
   /**
    * A word's senses with its everyday one first, which its short meaning names (hint.tsv: argent "money", stazione "station",
-   * billig "cheap"): the dictionary's order is often by age ("silver", "position, posture", "appropriate"). Only when the first
-   * sense does not say it already, and never for a sense of a trade, a place or old books.
+   * billig "cheap"): the dictionary's order is often by age ("silver", "position, posture", "appropriate"), and never a sense of
+   * old books or a place, nor one of a trade while another says it. `lead`: this is the word the card opens on. When none of its
+   * senses says the short meaning (pas "the most common adverb of negation in French…", juro "ownership", which on the page is
+   * "I swear"), the short meaning leads as a sense of its own.
    */
-  private everyday(senses: Sense[], e: number): Sense[] {
-    const head = this.lang.id === 'en' || senses.length < 2 ? ''
-      : (this.data.hint[e] ?? '').split(/[,;…]/)[0].replace(/\s*\(.*?\)\s*/g, ' ').trim().toLowerCase();
-    if (!head) return senses;
-    const plain = (g: string): string => g.replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
-    const says = new RegExp(`(?:^|[^\\p{L}])${escapeRegExp(head.replace(/^to /, ''))}(?![\\p{L}])`, 'u');
-    if (senses[0].glosses.some((g) => says.test(plain(g)))) return senses;
-    const starts = (g: string): boolean => { const t = plain(g); return t.startsWith(head) && !/^[\p{L}-]/u.test(t.slice(head.length)); };
-    const usual = (s: Sense): boolean => !s.notes?.some((n) => FRINGE.test(n) || PLACE.test(n) || TRADE.test(n));
-    let at = senses.findIndex((s) => usual(s) && starts(s.glosses[0] ?? ''));
-    if (at < 0) at = senses.findIndex((s) => usual(s) && s.glosses.some(starts));
-    return at < 1 ? senses : [senses[at], ...senses.filter((_, i) => i !== at)];
+  private everyday(senses: Sense[], e: number, lead: boolean): Sense[] {
+    const hint = this.lang.id === 'en' ? '' : this.data.hint[e] ?? '';
+    const named = hint.includes('…') ? [] : namedMeanings(hint).slice(0, 2);
+    if (!named.length || !senses.length) return senses;
+    const known = (s: Sense): boolean => !s.notes?.some((n) => FRINGE.test(n) || PLACE.test(n));
+    const usual = (s: Sense): boolean => known(s) && !s.notes?.some((n) => TRADE.test(n));
+    const today = (s: Sense): boolean => !s.notes?.some((n) => PAST.test(n));
+    // (Not where it comes late in a long explanation: "a chamber in its various senses, including: a room…".)
+    const says = (g: string, m: string): boolean => {
+      const own = namedMeanings(g);
+      return own[0] === m || (own.includes(m) && own.join(', ').length <= 1.5 * LONG_GLOSS);
+    };
+    // In the sense that leads, the gloss that says it leads too: Zug is "procession" and "train" in one.
+    const first = (at: number, m: string): Sense[] => {
+      const own = senses[at];
+      const k = own.glosses.findIndex((g) => says(g, m));
+      const s = k > 0 ? { ...own, glosses: [own.glosses[k], ...own.glosses.filter((_, i) => i !== k)] } : own;
+      return at === 0 && s === own ? senses : [s, ...senses.filter((_, i) => i !== at)];
+    };
+    const loose = (g: string, m: string): boolean => g.length <= LONG_GLOSS
+      && new RegExp(`(?:^|[^\\p{L}])${escapeRegExp(m)}(?![\\p{L}])`, 'u').test(g.replace(/\([^)]*\)/g, ' ').toLowerCase());
+    // Said by the first sense: by itself, or as a kind of it ("personal name", "word as an isolated unit").
+    if (today(senses[0])) {
+      if (senses[0].glosses.some((g) => says(g, named[0]))) return first(0, named[0]);
+      const g = senses[0].glosses[0] ?? '';
+      const kindOf = (x: string): boolean => x.endsWith(` ${named[0]}`) || x.startsWith(`${named[0]} `);
+      if (namedMeanings(g).join(', ').length <= LONG_GLOSS && namedMeanings(g).some(kindOf)) return senses;
+    }
+    for (const m of named) {
+      for (const may of m === named[0] ? [usual, known, today] : [usual, known]) {
+        let at = senses.findIndex((s) => may(s) && says(s.glosses[0] ?? '', m));
+        if (at < 0) at = senses.findIndex((s) => may(s) && s.glosses.some((g) => says(g, m)));
+        if (at >= 0) return first(at, m);
+      }
+      if (known(senses[0]) && loose(senses[0].glosses[0] ?? '', m)) return senses;
+      const at = senses.findIndex((s) => usual(s) && loose(s.glosses[0] ?? '', m) && namedMeanings(s.glosses[0])[0]?.startsWith(m));
+      if (at > 0) return first(at, m);
+    }
+    if (!lead || this.data.pos[e] === 'proper noun' || !this.data.rank[e]) return senses;
+    return [{ pos: senses[0].pos, glosses: [hint] }, ...senses];
   }
 
   /**
@@ -2681,7 +2769,7 @@ export class SpacedEngine implements LangEngine {
       if (reflexive && !out.length) {
         const own = (s: Sense): boolean => !!s.notes?.some((n) => /^(?:reflexive|pronominal)/.test(n));
         senses = [...senses.filter(own), ...senses.filter((s) => !own(s))];
-      } else senses = this.everyday(senses, c.e);
+      } else senses = this.everyday(senses, c.e, !out.length);
       let entry = byKey.get(key);
       if (!entry) {
         entry = { head: d.head[c.e], senses: [], source: 'Wiktionary' };
@@ -2709,11 +2797,21 @@ export class SpacedEngine implements LangEngine {
     return out.filter((e) => e.senses.length);
   }
 
+  private everyPhrase?: Phrase[];
+  /** The dictionary's fixed phrases and the everyday ones it lacks (spoken.ts), for looking up by themselves. */
+  private allPhrases(): Phrase[] {
+    if (this.everyPhrase) return this.everyPhrase;
+    const own = [...this.data.phrases.values()];
+    const had = new Set(own.map((p) => phraseText(p).toLowerCase()));
+    const more = Object.entries(SPOKEN[this.lang.id] ?? {}).filter(([key]) => !had.has(key.toLowerCase())).map(([key, hint]) => ({ key, hint, senses: '', written: key }));
+    return (this.everyPhrase = [...own, ...more]);
+  }
+
   private byText?: Map<string, Phrase>;
   /** The fixed phrase written so (por favor, à l'heure), when looked up by itself. */
   private phraseNamed(surface: string): Phrase | undefined {
     if (!/[\s'’ʼ]/.test(surface)) return undefined;
-    this.byText ??= new Map([...this.data.phrases.values()].map((p) => [phraseText(p).toLowerCase(), p]));
+    this.byText ??= new Map(this.allPhrases().map((p) => [phraseText(p).toLowerCase(), p]));
     return this.byText.get(this.fold(surface.trim()).toLowerCase().replace(/\s+/g, ' ').replace(/' /g, "'"));
   }
 
@@ -2729,7 +2827,13 @@ export class SpacedEngine implements LangEngine {
     const gloss = glossQuery(text);
     if (!gloss) return [];
     const found = this.searchFor(text, gloss, limit);
-    return found.length || gloss.whole ? found : this.searchFor(text, anyCapitals(gloss), limit);
+    if (found.length || gloss.whole) return found;
+    const loose = this.searchFor(text, anyCapitals(gloss), limit);
+    if (loose.length || !/\s/.test(text)) return loose;
+    // Words that are no phrase of the dictionary's: each by itself.
+    const rows = new Map<string, WordEntry>();
+    for (const w of text.split(/\s+/).slice(0, 5)) for (const e of this.searchFor(w, glossQuery(w) ?? gloss, 2)) if (!rows.has(e.key ?? e.head)) rows.set(e.key ?? e.head, e);
+    return [...rows.values()];
   }
 
   private searchFor(text: string, gloss: GlossQuery, limit: number): WordEntry[] {
@@ -2771,11 +2875,13 @@ export class SpacedEngine implements LangEngine {
     const rows: { score: number; entry: () => WordEntry | undefined }[] = [...best].map(([key, { score, c, meant }]) => ({
       score,
       entry: () => {
-        const [entry] = this.entriesFor([c, ...(d.byKey.get(key) ?? []).filter((e) => e !== c.e).map(plain)]);
+        // Of the sections of one spelling, the one a reader means by it first (tu "you", not the sound of a telephone).
+        const top = c.desc < 0 && !meant ? this.analyze(d.head[c.e], false).cands.find((x) => x.desc < 0 && d.key[x.e] === key) ?? c : c;
+        const [entry] = this.entriesFor([top, ...(d.byKey.get(key) ?? []).filter((e) => e !== top.e).map(plain)]);
         return entry && { ...entry, key, senses: meant ? searchedSense(entry.senses, gloss) : entry.senses };
       },
     }));
-    for (const p of d.phrases.values()) {
+    for (const p of this.allPhrases()) {
       const folded = stripAccents(phraseText(p)).toLowerCase();
       const bySpelling = folded === whole ? 130 : folded.startsWith(`${whole} `) || folded.startsWith(`${whole}'`) ? 38 : 0;
       if (!bySpelling && !glossHas(p.senses, gloss) && !glossHas(p.hint, gloss)) continue;

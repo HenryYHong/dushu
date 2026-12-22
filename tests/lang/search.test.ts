@@ -57,6 +57,51 @@ describe('the everyday meaning', () => {
       // As they were: the first sense says it already, or the other is of a trade.
       ['it', 'essere', /to be/], ['de', 'laufen', /^to walk/], ['fr', 'pluie', /^rain/], ['es', 'casa', /^house/]] as const) expect(shortGlossOf((await loadLang(id)).lookup(word).entries, 120), `${id} ${word}`).toMatch(gloss);
   });
+  it('is what a common word of several says', async () => {
+    const want: Record<string, Record<string, RegExp>> = {
+      es: { mano: /^hand/, cabeza: /^head/, coche: /^car/, gustar: /^to like/, perro: /^dog/, notar: /^to notice/, disco: /^disc/, médico: /^doctor/ },
+      fr: { pas: /^not/, avocat: /^lawyer/, ignorer: /^to not know/, lunette: /^glasses/, chambre: /^a room/, gâteau: /^cake/, ouais: /^yeah/, marre: /^fed up/, salut: /^hi/ },
+      de: { aber: /^but/, Star: /^celebrity/, Rom: /^Rome/, peinlich: /^embarrassing/, Wort: /^word/, ziemlich: /^pretty/, verhaften: /^to arrest/ },
+      it: { sì: /^yes/, palla: /^ball/, autista: /^driver/, finché: /^until/, presto: /^soon/, luna: /^moon/, stare: /^to stay/ },
+      pt: { cabeça: /^head/, tu: /^you/, quarto: /^room/, risco: /^risk/, linda: /^beautiful/, obrigado: /^thank/, ao: /^to the/, daí: /^from there/, bispo: /^bishop/ },
+      ru: { узнать: /^to learn/, клуб: /^club/, колено: /^knee/, врач: /doctor/, ага: /^uh-huh/, глава: /^chapter/, вероятно: /^probably/ },
+    };
+    const wrong: string[] = [];
+    for (const [id, words] of Object.entries(want)) {
+      const e = await loadLang(id as 'es');
+      for (const [word, gloss] of Object.entries(words)) { const said = shortGlossOf(e.lookup(word).entries, 120); if (!gloss.test(said)) wrong.push(`${id} ${word}: ${said}`); }
+    }
+    expect(wrong).toEqual([]);
+  });
+  it('a saved word opens as itself, not as what its spelling alone reads as', async () => {
+    for (const [id, q, simp, gloss] of [['it', 'year', 'anno', /year/], ['it', 'door', 'porta', /door/], ['es', 'wine', 'vino', /wine/], ['es', 'por favor', 'por favor', /please/], ['ru', 'lock', 'замок', /lock/]] as const) {
+      const e = await loadLang(id);
+      const row = e.search!(q, 12).find((x) => x.head === simp)!;
+      expect(row, `${id} ${q}`).toBeTruthy();
+      const item = langVocabItem(lookupOfEntry(e, row), {});
+      const back = entryOfSaved(e, item)!;
+      expect(back.key, simp).toBe(item.id);
+      expect(shortGlossOf([back], 120), simp).toBe(item.gloss);
+      expect(item.gloss, simp).toMatch(gloss);
+    }
+  });
+  it('knowing one word is not knowing another whose form it is', async () => {
+    const e = await loadLang('it');
+    expect(e.normalize('porta')).toBe('portare');
+    expect(e.keyOf!('porta')).not.toBe(e.keyOf!('portare'));
+  });
+  it('is searched for by phrases of every day too, and by the words of one it does not know', async () => {
+    for (const [id, q, gloss] of [['es', 'por qué', /^why/], ['fr', "s'il vous plaît", /^please/], ['de', 'es tut mir leid', /sorry/i], ['it', 'come va', /going/], ['ru', 'как дела', /^how are you/]] as const) {
+      const e = await loadLang(id);
+      const [row] = e.search!(q, 5);
+      expect(shortGlossOf([row]), q).toMatch(gloss);
+      const item = langVocabItem(lookupOfEntry(e, row), {});
+      expect(item.simp).toBe(q);
+      // Opened again from Saved, it is that phrase.
+      expect(shortGlossOf(e.lookup(item.simp).entries), q).toMatch(gloss);
+    }
+    expect((await heads('es', 'gato casa'))).toEqual(expect.arrayContaining(['gato', 'casa']));
+  });
   it('gives way to the one that was searched for', async () => {
     const fr = await loadLang('fr');
     const row = fr.search!('silver', 5).find((e) => e.head === 'argent')!;

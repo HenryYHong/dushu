@@ -1,6 +1,7 @@
 // Parsing CC-CEDICT definition text: cross-references ("瞭|了[liao3]"), classifier lines ("CL:個|个[ge4]"),
 // plain-text glosses, and grouping dictionary rows by reading. Also the cards' sentences that hold an element (withNodes).
 import type { DictEntry } from '../../types';
+import { leadSense } from '../../core/leadSense';
 import { defWeakness, rankEntries, rankedDefs } from '../../core/reading';
 
 export type DefPart =
@@ -79,7 +80,7 @@ export function plainDefinition(def: string): string {
  * ranks inside it), so they are not ranked again; otherwise they are ranked here.
  */
 export function shortGloss(entries: DictEntry[], max = 120, ordered = false): string {
-  const list = ordered ? entries.map((e) => ({ ...e, defs: rankedDefs(e.defs) })) : rankEntries(entries);
+  const list = ordered ? entries.map((e) => ({ ...e, defs: rankedDefs(e.defs) })) : leadSense(rankEntries(entries));
   const picked: string[] = [];
   for (const e of list) {
     const { rest } = splitClassifiers(e.defs);

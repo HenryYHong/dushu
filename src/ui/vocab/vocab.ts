@@ -2,7 +2,7 @@
 import '../../styles/vocab.css';
 import type { AppContext, DictEntry, MountFn, Settings, VocabItem } from '../../types';
 import type { WordEntry } from '../../lang/types';
-import { entryOfSaved } from '../../lang/words';
+import { entryOfSaved, safeLookup } from '../../lang/words';
 import { h, clear } from '../dom';
 import { animatePengu, penguEl } from '../pengu';
 import { icon } from '../icons';
@@ -10,6 +10,7 @@ import { pageTitle } from '../pageHead';
 import { openWordPopup } from '../popup/popup';
 import { confirmDialog } from './confirm';
 import { ankiTsv, dueLabel, exportFileName, filterAndSort, reviewLine, vocabCsv, type SortKey } from './model';
+import { levelRange, markLevelKnown } from './markLevel';
 import { contextEl, pinyinEl, placeOf, scriptView, textAttrs } from './render';
 import { activeEngine, isChinese } from '../../lang/active';
 import { aidName, aidWord, levelCount, levelLabel, levelScheme } from '../../lang/labels';
@@ -245,17 +246,26 @@ export const mount: MountFn = (root, _params, ctx) => {
     return el;
   }
 
-  /** The dictionary's entry for a word saved from it, with no sentence to say which word of that spelling it is. */
+  /**
+   * The dictionary's entry for a saved word, where the spelling alone (or its sentence) would open another word: Italian anno "year" is
+   * also a form of avere. A sentence that reads the word as it was saved says more than the entry, so then it leads.
+   */
   function entryOf(it: VocabItem): DictEntry | WordEntry | undefined {
-    if (it.context?.sentence) return undefined;
+    const sentence = it.context?.sentence;
     const engine = activeEngine();
     if (engine) return entryOfSaved(engine, it);
+    if (sentence) return undefined;
     return ctx.dictSync()?.lookup(it.simp).find((e) => e.simp === it.simp && e.trad === it.trad && e.pinyin.toLowerCase() === it.pinyin.toLowerCase());
   }
 
   function openPopup(it: VocabItem, anchorEl: HTMLElement): void {
     try {
-      openWordPopup({ ctx, word: it.simp, entry: entryOf(it), anchor: anchorEl.getBoundingClientRect(), context: it.context });
+      openWordPopup({
+        ctx, word: activeEngine() ? it.simp : scriptView(settings.script, ctx.dictSync()).word(it), entry: entryOf(it),
+        // 行 saved as háng "row" opens as háng, not as the commoner xíng.
+        reading: !activeEngine() && it.pinyin ? it.pinyin.split(' ') : undefined,
+        anchor: anchorEl.getBoundingClientRect(), context: it.context,
+      });
     } catch (e) {
       console.error(e);
       ctx.toast(tt('Could not open the word card.'));
@@ -301,12 +311,9 @@ export const mount: MountFn = (root, _params, ctx) => {
       ? tt('Words you know. They get no {aid} in the New words and {scheme} modes.', { aid, scheme })
       : tt('Known words get no {aid} in the New words and {scheme} modes.', { aid, scheme });
   };
-  // Another language marks its own levels (JLPT N5 up, or A1 up); Chinese keeps HSK 1 to 9.
-  const levelName = (n: number) => !isChinese() ? (n === 1 ? levelLabel(1) : tt('{from} to {to}', { from: levelLabel(1), to: levelLabel(n) }))
-    : n === 1 ? 'HSK 1' : tt('HSK 1 to {n}', { n: n === 7 ? 9 : n });
   // "HSK level", "JLPT level"; the A1 to C2 levels are just "Level" ("Level level" said it twice).
   const levelSel = h('select', { class: 'select voc-level', 'aria-label': levelScheme() === 'HSK' || levelScheme() === 'JLPT' ? tt('{scheme} level', { scheme: levelScheme() }) : tt('Level') },
-    Array.from({ length: isChinese() ? 7 : levelCount() }, (_, i) => i + 1).map((n) => h('option', { value: n }, levelName(n))));
+    Array.from({ length: isChinese() ? 7 : levelCount() }, (_, i) => i + 1).map((n) => h('option', { value: n }, levelRange(n))));
   const knownList = h('div.voc-known-words');
   const knownDetails = h('details', { class: 'voc-known-details', ontoggle: () => renderKnownWords() },
     h('summary', null, tt('Show known words')), knownList);
@@ -334,37 +341,7 @@ export const mount: MountFn = (root, _params, ctx) => {
     if (more > 0) knownList.appendChild(h('span.muted', null, ttn(more, 'and {n} more', 'and {n} more')));
   }
 
-  async function markHsk(): Promise<void> {
-    const level = Number(levelSel.value);
-    let dict;
-    try { dict = await ctx.dict(); } catch { ctx.toast(tt('The dictionary is not available.')); return; }
-    const engine = activeEngine();
-    const words = engine ? engine.levelWords(level) : dict.hskWords(level);
-    const fresh = words.filter((w) => !store.known.has(w));
-    const label = levelName(level);
-    if (!fresh.length) {
-      ctx.toast(ttn(words.length, 'All {n} word from {level} are already marked as known.', 'All {n} words from {level} are already marked as known.', { level: label }));
-      return;
-    }
-    const already = words.length - fresh.length;
-    const ok = await confirmDialog({
-      title: tt('Mark {level} as known?', { level: label }),
-      // Whole sentences, one after another.
-      body: [
-        already
-          ? ttn(fresh.length, '{n} word will be added to your known words ({already} already known).', '{n} words will be added to your known words ({already} already known).', { already: num(already) })
-          : ttn(fresh.length, '{n} word will be added to your known words.', '{n} words will be added to your known words.'),
-        noAid(false),
-        // Chinese: known words are kept by word, not by reading, so a word goes in at its easiest reading and is known in all.
-        engine ? '' : tt('A word read more than one way counts at its easiest reading, and is known in all of them (行 xíng is HSK 1, so 行 háng goes too).'),
-        tt('Your saved flashcards are not changed.'),
-      ].filter(Boolean).join(' '),
-      confirmLabel: tt('Add {n}', { n: num(fresh.length) }),
-    });
-    if (!ok || !alive) return;
-    await store.known.add(fresh);
-    ctx.toast(ttn(fresh.length, 'Marked {n} word as known.', 'Marked {n} words as known.'));
-  }
+  const markHsk = () => markLevelKnown(ctx, Number(levelSel.value), noAid(false), () => alive);
 
   async function clearKnown(): Promise<void> {
     const n = store.known.count();

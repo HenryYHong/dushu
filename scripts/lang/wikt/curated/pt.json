@@ -1,4 +1,5 @@
 {
+ "co|contraction": "with the",
  "//": "Hand-written facts for the commonest pt words, read by build.py (load_curated). One file per language, so each can be edited and rebuilt alone. Format: see load_curated in build.py.",
  "seu|determiner": "his, her, your, their",
  "seu|pronoun": "his, hers, yours",
@@ -644,5 +645,6 @@
  "+lançar mão": "to lay hold of",
  "+dar conta": "to notice; to manage",
  "+ter a mania": "to have the habit",
- "-fora que": null
+ "-fora que": null,
+ "linda|noun": "beautiful"
 }

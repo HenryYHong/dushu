@@ -12,6 +12,7 @@ import { fetchDataText } from './dataFetch';
 import { bookCharacters, notStored, obtainable, packFiles, savePack, storedCount, type PackFile } from './offlinePack';
 import { getPlan } from './plan';
 import { hash } from './syncKeys';
+import { booksIn } from '../store/otherBooks';
 
 /** '1' once the button was pressed on this device; '0' when the look below found that it never was. */
 const ASKED_KEY = 'dushu.offline.asked.v1';
@@ -36,14 +37,21 @@ export function offlineLangs(): LangId[] {
   return [here, ...getPlan().langs.filter((l): l is LangId => isLangId(l) && l !== here)];
 }
 
+/** The characters of the Chinese books on this device. Read from another language's library, they come as the books have them: that
+ * library does not load the Chinese dictionary, which would add the other script's. */
+async function chineseCharacters(ctx: Pick<AppContext, 'store' | 'dict'>): Promise<Set<string>> {
+  if (lang().id === 'zh') return bookCharacters(ctx.store.books, await ctx.dict().catch(() => undefined));
+  const books = await booksIn('dushu').catch(() => null);
+  return books ? bookCharacters(books) : new Set();
+}
+
 /** Every file those languages can use; `books`: with the stroke order of the characters in this library's books. */
 export async function offlineFiles(ctx: Pick<AppContext, 'store' | 'dict'>, books = true): Promise<PackFile[]> {
   const langs = offlineLangs();
   // Chinese and Japanese read with the reading fonts: their stylesheet is linked first (as those libraries do), so its font files
   // are listed too.
   if (langs.some((l) => l === 'zh' || l === 'ja')) await import('../fonts');
-  // The books of this library: another language's are in a store of their own.
-  const chars = books && langs[0] === 'zh' ? await bookCharacters(ctx.store.books, await ctx.dict().catch(() => undefined)) : undefined;
+  const chars = books && langs.includes('zh') ? await chineseCharacters(ctx) : undefined;
   const all = new Map<string, PackFile>();
   for (const l of langs) {
     for (const f of await packFiles(l, document.baseURI, { readText: (u) => fetchDataText(u), doc: document, chars })) {
@@ -68,7 +76,8 @@ async function wanted(ctx: Pick<AppContext, 'store' | 'dict'>): Promise<boolean>
 async function signature(ctx: Pick<AppContext, 'store'>): Promise<string> {
   // The entry script's name is made from its contents, so it is another one in every build.
   const build = document.querySelector<HTMLScriptElement>('script[type="module"][src]')?.src ?? '';
-  const books = (await ctx.store.books.list()).map((b) => `${b.id}|${b.importVersion ?? 1}`).sort();
+  const chinese = lang().id !== 'zh' && offlineLangs().includes('zh') ? await booksIn('dushu').then((b) => b?.list() ?? [], () => []) : [];
+  const books = [...await ctx.store.books.list(), ...chinese].map((b) => `${b.id}|${b.importVersion ?? 1}`).sort();
   return hash([build, dayOf(Date.now()), offlineLangs().join(), ...books].join('\n'));
 }
 

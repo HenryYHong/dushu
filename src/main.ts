@@ -12,6 +12,7 @@ import { h, clear } from './ui/dom';
 import { parseRoute } from './ui/route';
 import { icon } from './ui/icons';
 import { watchServiceWorker } from './swUpdate';
+import { dueFrom, isDue } from './core/srs';
 import { startSync } from './core/sync';
 import { CLOUD_EVENT, accountInfo, cloudSession } from './core/cloud';
 import { finishGoogleReturn, takeGoogleReturn } from './core/google';
@@ -254,7 +255,8 @@ async function boot(): Promise<void> {
           void handoff.track(model).then((m) => { if (m) d.setReadingModel?.(m); }, () => {});
         } else {
           const engine = activeEngine();
-          if (engine) store.setNormalizer((w) => engine.normalize(w));
+          // By spelling where the language keeps words apart by it: normalize('porta') is portare, and knowing "to carry" is not knowing "door".
+          if (engine) store.setNormalizer((w) => (engine.keyOf ?? engine.normalize).call(engine, w));
         }
         return (dictReady = d);
       }, (e: unknown) => {
@@ -423,7 +425,7 @@ async function boot(): Promise<void> {
     const now = Date.now();
     // The due saved words and the looked-up words Review would add (review/learning.ts).
     const n = await reviewCount(store, now);
-    const next = (await store.vocab.list()).reduce((m, v) => (v.srs.due > now && v.srs.due < m ? v.srs.due : m), Infinity);
+    const next = (await store.vocab.list()).reduce((m, v) => (isDue(v.srs, now) ? m : Math.min(m, dueFrom(v.srs))), Infinity);
     if (seq !== badgeSeq) return;
     reviewBadge.hidden = n === 0;
     reviewBadge.textContent = n > 99 ? `${num(99)}+` : num(n);

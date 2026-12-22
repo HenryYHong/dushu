@@ -1,6 +1,7 @@
 // Matching dictionary entries to the reading on screen, so a short gloss never contradicts the pinyin beside it,
 // and ranking the senses so the one a reader wants leads (not a surname, an abbreviation or a variant form).
 import type { DictEntry } from '../types';
+import { leadSense, type Around } from './leadSense';
 
 const tones = /[1-5]/g;
 
@@ -95,8 +96,8 @@ export function rankEntries(entries: readonly DictEntry[], shown?: string): Dict
  * with "to speak", not shuì "to persuade". Sandhi-changed syllables (bú, yí) still match their entry by base.
  * Inside each part the entries are ranked by sense (see rankEntries), so a surname or a variant never leads.
  */
-export function entriesForReading(entries: DictEntry[], syllables: readonly (string | undefined)[], shown?: string, around?: { prev?: string; next?: string }): DictEntry[] {
-  const ranked = entriesForReadingOnly(entries, syllables, shown);
+export function entriesForReading(entries: DictEntry[], syllables: readonly (string | undefined)[], shown?: string, around?: Around): DictEntry[] {
+  const ranked = leadSense(entriesForReadingOnly(entries, syllables, shown), around);
   return around ? senseByContext(ranked, shown, around) : ranked;
 }
 

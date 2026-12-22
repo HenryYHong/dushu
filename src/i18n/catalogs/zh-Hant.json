@@ -2377,5 +2377,12 @@
  "In the dictionary": "字典結果",
  "Show more": "顯示更多",
  "Look up any word in Vocabulary: type the word, its pinyin or its meaning. It works offline too.": "在「詞彙」中可以查任何詞：輸入詞語、拼音或意思都行，離線也能用。",
- "Look up any word in Vocabulary: type the word or its meaning. It works offline too.": "在「詞彙」中可以查任何詞：輸入詞語或意思都行，離線也能用。"
+ "Look up any word in Vocabulary: type the word or its meaning. It works offline too.": "在「詞彙」中可以查任何詞：輸入詞語或意思都行，離線也能用。",
+ "Cards ask both ways": "複習卡雙向提問",
+ "Hiding pinyin up to a level doesn’t mark its words as known, so they count as new here.": "隱藏某個等級以內的拼音，並不會把這些詞標為已會，所以它們在這裡仍算生詞。",
+ "Once you have learned a word, every other review shows its meaning and its sentence with a gap, and you recall the word.": "學會一個詞以後，每隔一次複習會只顯示它的意思和挖空的例句，由你想出這個詞。",
+ "Mark {level} as known": "將 {level} 標為已會",
+ "Save all {n} words to flashcards": {
+  "other": "把這 {n} 個詞全部加入複習卡"
+ }
 }

@@ -2,20 +2,23 @@
 // due and the words looked up while reading that are not saved or known yet (learning.ts): grading one of those saves it.
 // Under the main buttons, two quiet ones: Undo (U) takes the last answer back, and "I know this word" (K) marks the word known.
 import '../../styles/review.css';
-import { nextIntervals } from '../../core/srs';
+import { dueIn, isDue, isLearning, nextIntervals } from '../../core/srs';
 import { canSpeak, speak, stopSpeaking } from '../../speech/tts';
 import type { Grade, MountFn, VocabItem } from '../../types';
 import { clear, h } from '../dom';
 import { icon } from '../icons';
 import { contextEl, keptTranslation, pinyinEl, placeOf, scriptView, textAttrs } from '../vocab/render';
+import { hasLetters } from '../../lang/words';
 import { isChinese } from '../../lang/active';
 import { pageTitle } from '../pageHead';
 import { celebrate } from './celebrate';
 import { animatePengu, penguEl } from '../pengu';
 import { describeNextDue, ReviewSession } from './queue';
-import { practiceRows, reviewCards, reviewParts } from './learning';
+import { practiceRow, practiceRows, reviewCards, reviewParts } from './learning';
+import { canAsk, gapWord } from '../vocab/gap';
+import { excerpt } from '../vocab/model';
 import { openPractice } from '../vocab/practice';
-import { num, tt, ttm, ttn, ttx } from '../../i18n';
+import { num, tt, ttm, ttn, ttx, uiLocale } from '../../i18n';
 import { EASE, EASE_IN, EASE_OUT, canMove, countUp, play } from './motion';
 import { attachSwipe } from './swipe';
 
@@ -72,7 +75,7 @@ export const mount: MountFn = (root, _params, ctx) => {
 
   const nextDueAmongAll = async (): Promise<number | undefined> => {
     const now = Date.now();
-    const later = (await store.vocab.list()).map((i) => i.srs.due).filter((d) => d > now);
+    const later = (await store.vocab.list()).filter((i) => !isDue(i.srs, now)).map((i) => now + dueIn(i.srs, now));
     return later.length ? Math.min(...later) : undefined;
   };
 
@@ -158,19 +161,33 @@ export const mount: MountFn = (root, _params, ctx) => {
       session.toSeeAgain ? h('span.rev-left.muted', null, ttn(session.toSeeAgain, '{n} to see again', '{n} to see again')) : null,
     );
 
-    const front = h('div.rev-front', null,
-      h('div', { class: `rev-word ${ta.cls}${len > (isChinese() ? 4 : 12) ? ' rev-word-long' : len > (isChinese() ? 2 : 7) ? ' rev-word-mid' : ''}`, lang }, word),
+    // A learned word is asked both ways in turn: by itself, then by its meaning and its sentence with a gap, which is what it takes
+    // to say or write it. Without a sentence that has the word, or a meaning in letters, it is asked by itself.
+    const size = `${len > (isChinese() ? 4 : 12) ? ' rev-word-long' : len > (isChinese() ? 2 : 7) ? ' rev-word-mid' : ''}`;
+    const wordEl = () => h('div', { class: `rev-word ${ta.cls}${size}`, lang }, word);
+    const asked = asksMeaning(cur) ? gapWord({ ...practiceRow(cur), word }, view.text, ctx.dictSync(), word) : null;
+    const gap = asked && canAsk(asked) && hasLetters(asked.hint) ? asked : null;
+    meaningUp = !!gap;
+    const blank = gap ? h('span.prc-blank', null, h('span.prc-sr', { lang: uiLocale() }, ` ${ttx('blank', 'the gap in a sentence')} `)) : null;
+    const filled = () => h('mark', null, gap!.parts.match);
+    const around = gap ? excerpt(gap.parts, 90) : null;
+    const front = gap && around ? h('div.rev-front.rev-front-meaning', null,
+      h('p.rev-ask', null, gap.hint),
+      h('p', { class: `rev-ctx ${ta.cls}`, lang }, around.before, revealed ? filled() : blank, around.after),
+    ) : h('div.rev-front', null,
+      wordEl(),
       cur.context?.sentence
         ? h('p', { class: `rev-ctx ${ta.cls}`, lang }, contextEl(view.text(cur.context.sentence), [cur.simp, cur.trad], 'mark', 70, cur.id, placeOf(ctx, cur)))
         : null,
     );
     // Focus lands on the answer when it is shown (never on Again: a second Enter would grade the card).
     const back = h('div.rev-back', { hidden: !revealed, tabindex: -1, role: 'group', 'aria-label': tt('Answer') },
+      gap ? wordEl() : null,
       h('div.rev-answer', null,
         pinyinEl(cur.pinyin, settings.pinyinStyle, settings.toneColors, 'rev-py'),
         canSpeak() ? h('button.icon-btn.rev-speak', { type: 'button', title: tt('Play audio (P)'), 'aria-label': tt('Play audio'), onclick: (e: Event) => { e.stopPropagation(); speakNow(); } }, icon('speaker')) : null,
       ),
-      h('p.rev-gloss', null, cur.gloss),
+      gap && gap.hint === cur.gloss ? null : h('p.rev-gloss', null, cur.gloss),
       cur.context?.sentence ? keptTranslation(ctx, cur.context.sentence, 'rev-ctx-tr') : null,
       cur.context?.bookTitle ? h('p.rev-source.muted', null, tt('From {title}', { title: view.text(cur.context.bookTitle) })) : null,
     );
@@ -224,6 +241,7 @@ export const mount: MountFn = (root, _params, ctx) => {
       const a = document.activeElement;
       const takeFocus = !a || a === reveal || a === document.body || card.contains(a);
       revealed = true;
+      blank?.replaceWith(filled());
       back.hidden = false;
       reveal.hidden = true;
       grades.hidden = false;
@@ -239,6 +257,11 @@ export const mount: MountFn = (root, _params, ctx) => {
   }
 
   let revealCurrent: () => void = () => {};
+
+  /** The card on screen asks by the meaning. */
+  let meaningUp = false;
+  /** Is this card asked by its meaning this time? Every other review, once the word has left its minute steps. */
+  const asksMeaning = (v: VocabItem): boolean => settings.reviewBothWays && !isLearning(v.srs) && v.srs.reps % 2 === 1;
 
   /** The quiet row under the main buttons, each button always at its own side: Undo once there is an answer to take back, and
    * (under a card) "I know this word". */
@@ -273,7 +296,8 @@ export const mount: MountFn = (root, _params, ctx) => {
 
   function speakNow(): void {
     const cur = session?.current;
-    if (!cur) return;
+    // Not before the answer when the card asks for the word.
+    if (!cur || (meaningUp && !revealed)) return;
     void speak(cur.simp, { rate: settings.ttsRate, voice: settings.ttsVoice || undefined });
   }
 

@@ -1,4 +1,6 @@
 {
+ "железка|noun": "piece of iron",
+ "глава|noun": "chapter, head",
  "//": "Hand-written facts for the commonest ru words, read by build.py (load_curated). One file per language, so each can be edited and rebuilt alone. Format: see load_curated in build.py.",
  "это|pronoun": "this, that, it",
  "ты|pronoun": "you",
@@ -296,7 +298,7 @@
  "зверь|noun": "beast",
  "вдвоём|adverb": "the two together",
  "выдержать|verb": "to endure",
- "бельё|noun": "linen, underwear",
+ "бельё|noun": "underwear, linen",
  "ботинок|noun": "shoe, boot",
  "славный|adjective": "glorious, nice",
  "солнечный|adjective": "sunny",
@@ -447,5 +449,7 @@
  },
  "+протянуть ноги": {
   "spelled": true
- }
+ },
+ "клуб|noun": "club",
+ "рождество|noun": "Christmas"
 }

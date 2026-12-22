@@ -2,6 +2,9 @@
 // What "Save for offline use" saved stays whole by itself: a file that is new since the press is fetched, and a reader who never
 // pressed it downloads nothing.
 import 'fake-indexeddb/auto';
+import { IDBFactory } from 'fake-indexeddb';
+import { bookCharacters } from '../../src/core/offlinePack';
+import { booksIn } from '../../src/store/otherBooks';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { keepOffline, noteOfflineAsked, resetOfflineKeep, startKeepingOffline } from '../../src/core/offlineKeep';
 import { setLangForTests } from '../../src/lang/active';
@@ -121,5 +124,15 @@ describe('keeping the offline copy whole', () => {
     vi.advanceTimersByTime(2_000);
     vi.useRealTimers();
     await vi.waitFor(() => expect(asked).toEqual(['samples/es/3.md']), { timeout: 4000 });
+  });
+
+  it('wants the stroke order of the Chinese books from another language’s library too', async () => {
+    (globalThis as { indexedDB: IDBFactory }).indexedDB = new IDBFactory();
+    expect(await booksIn('dushu')).toBeNull();
+    expect((await indexedDB.databases()).map((d) => d.name)).not.toContain('dushu');
+    const zh = await openStore('dushu');
+    await zh.books.add({ title: '甲', author: '', format: 'txt', assets: new Map(), script: 'simplified', chapters: [{ title: '', blocks: [{ t: 'p', text: '茴香' }] }] } as never);
+    const books = await booksIn('dushu');
+    expect([...await bookCharacters(books!)].sort()).toEqual(['茴', '香'].sort());
   });
 });

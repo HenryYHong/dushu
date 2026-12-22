@@ -474,6 +474,8 @@ export interface Settings {
    * when the card comes back (Anki's four). This device's, so it does not sync.
    */
   reviewButtons: 'simple' | 'detailed';
+  /** Review asks a word that has been learned both ways: by itself, and every other time by its meaning and its sentence with a gap. */
+  reviewBothWays: boolean;
   ttsVoice: string;
   ttsRate: number;
   /** scroll = one long column per chapter; pages = paginated like a printed book (Apple Books style). */
@@ -596,8 +598,11 @@ export interface Store {
     put(item: VocabItem): Promise<void>;
     remove(id: string): Promise<void>;
     due(now: number): Promise<VocabItem[]>;
-    /** Synchronous membership, kept in memory. Accepts either script. */
-    has(word: string): boolean;
+    /**
+     * Synchronous membership, kept in memory. Accepts either script. `exact`: this very word, not another with the same dictionary form
+     * (Italian porta "door" beside portare "to bring"): what a star or a check acts on.
+     */
+    has(word: string, exact?: boolean): boolean;
     review(id: string, grade: Grade, now: number): Promise<VocabItem>;
     logs(): Promise<ReviewLog[]>;
   };
@@ -608,8 +613,8 @@ export interface Store {
    */
   undoReview(after: VocabItem, before: SrsState | null): Promise<boolean>;
   known: {
-    /** Synchronous; accepts simplified or traditional. */
-    has(word: string): boolean;
+    /** Synchronous; accepts simplified or traditional. `exact` as in vocab.has. */
+    has(word: string, exact?: boolean): boolean;
     /**
      * Marks words known. `auto` = learned from reading (settings.autoKnown): it never replaces a word the person marked
      * themselves, while a plain add turns a learned word into one the person marked.

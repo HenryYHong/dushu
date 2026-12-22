@@ -10,6 +10,8 @@ import { contextEl, pinyinEl, placeOf, scriptView, textAttrs, type ScriptView } 
 import { openPractice } from './practice';
 import { popIcon, redraw } from './motion';
 import { MOST_PATCHED, applyPatch, focusedRow, planPatch, refocus, type Patch } from './patch';
+import { activeEngine } from '../../lang/active';
+import { entryOfSaved } from '../../lang/words';
 import { tt, ttn, uiLocale } from '../../i18n';
 
 const DAY_MS = 86_400_000;
@@ -305,7 +307,10 @@ export function createLookupsView(ctx: AppContext): LookupsView {
     );
     const open = () => {
       const r = latest();
-      try { openWordPopup({ ctx, word: r.word, reading: r.pinyin ? r.pinyin.split(' ') : undefined, anchor: word.getBoundingClientRect(), context: r.context }); }
+      // The word that was looked up, not whatever its spelling alone reads as (Italian anno is a form of avere too).
+      const engine = activeEngine();
+      const entry = engine ? entryOfSaved(engine, { id: r.id, simp: r.word, pinyin: r.pinyin ?? '', gloss: r.gloss ?? '' }) : undefined;
+      try { openWordPopup({ ctx, word: r.word, entry, reading: r.pinyin ? r.pinyin.split(' ') : undefined, anchor: word.getBoundingClientRect(), context: r.context }); }
       catch (e) { console.error(e); ctx.toast(tt('Could not open the word card.')); }
     };
     el.addEventListener('click', open);

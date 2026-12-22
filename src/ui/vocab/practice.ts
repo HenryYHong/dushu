@@ -533,7 +533,9 @@ export function openPractice(ctx: AppContext, words: LookupRow[], title: string,
         h('h2.prc-end-title', null, tt('Done')),
         h('p.muted', null, endLine()),
         unwritten ? h('p.muted', null, ttn(unwritten, 'One word was left out: its strokes need the internet.', '{n} words were left out: their strokes need the internet.')) : null,
-        saveMissed(missedRows)),
+        saveRows(missedRows, (n) => ttn(n, 'Save the missed word to flashcards', 'Save the {n} missed words to flashcards')),
+        // A chapter's new words can all be kept, though they went well once.
+        after && unsaved(run).length > unsaved(missedRows).length ? saveRows(run, (n) => ttn(n, 'Save this word to flashcards', 'Save all {n} words to flashcards')) : null),
     );
     foot.append(h('div.prc-end-btns', null, nodes(
       missedRows.length ? h('button.btn', { type: 'button', onclick: () => begin(missedRows) }, tt('Practice the missed ones')) : null,
@@ -543,9 +545,11 @@ export function openPractice(ctx: AppContext, words: LookupRow[], title: string,
     (foot.querySelector('.btn-primary') as HTMLElement | null)?.focus({ preventScroll: true });
   }
 
-  /** The missed words not saved yet go to the flashcards together, so Review brings them back. */
-  function saveMissed(rows: LookupRow[]): HTMLElement | null {
-    const left = rows.filter((r) => !ctx.store.vocab.has(r.id));
+  const unsaved = (rows: LookupRow[]): LookupRow[] => rows.filter((r) => !ctx.store.vocab.has(r.id));
+
+  /** Those of `rows` not saved yet go to the flashcards together, so Review brings them back. */
+  function saveRows(rows: LookupRow[], label: (n: number) => string): HTMLElement | null {
+    const left = unsaved(rows);
     if (!left.length) return null;
     const btn = h('button.btn.btn-sm.prc-save-missed', { type: 'button', onclick: async () => {
       btn.disabled = true;
@@ -557,7 +561,7 @@ export function openPractice(ctx: AppContext, words: LookupRow[], title: string,
         btn.disabled = false;
         ctx.toast(e instanceof Error ? e.message : tt('Could not save the word.'));
       }
-    } }, icon('star'), ttn(left.length, 'Save the missed word to flashcards', 'Save the {n} missed words to flashcards')) as HTMLButtonElement;
+    } }, icon('star'), label(left.length)) as HTMLButtonElement;
     return btn;
   }
 

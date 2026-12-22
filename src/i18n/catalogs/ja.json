@@ -2381,5 +2381,12 @@
  "In the dictionary": "辞書",
  "Show more": "もっと見る",
  "Look up any word in Vocabulary: type the word, its pinyin or its meaning. It works offline too.": "単語帳では、どんな単語でも調べられます。単語、ピンイン、意味のどれかを入力してください。オフラインでも使えます。",
- "Look up any word in Vocabulary: type the word or its meaning. It works offline too.": "単語帳では、どんな単語でも調べられます。単語か意味を入力してください。オフラインでも使えます。"
+ "Look up any word in Vocabulary: type the word or its meaning. It works offline too.": "単語帳では、どんな単語でも調べられます。単語か意味を入力してください。オフラインでも使えます。",
+ "Cards ask both ways": "カードを両方向で出題",
+ "Hiding pinyin up to a level doesn’t mark its words as known, so they count as new here.": "レベルまでのピンインを隠しても、その単語は既知にはなりません。そのため、ここでは新しい単語として数えます。",
+ "Once you have learned a word, every other review shows its meaning and its sentence with a gap, and you recall the word.": "覚えた単語は、復習の2回に1回、意味と空欄のある文が表示され、単語のほうを思い出します。",
+ "Mark {level} as known": "{level}を既知にする",
+ "Save all {n} words to flashcards": {
+  "other": "{n}語すべてをフラッシュカードに保存"
+ }
 }

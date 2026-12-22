@@ -1759,7 +1759,8 @@ and `onBack?: () => void` (shows a Back button). The vocab screen needs none of 
   to it: a "Words in this chapter" button in Scroll; in Pages a quiet button on the blank page after an odd chapter, "Words in this chapter"
   in the right page's footer when the chapter fills its spread, and "Words" beside the way on in one-page mode (`onChapterWords`).
   **Practice** drills the first 20 of the words listed (New and Most often: the ones that help most), small grammar words left out
-  (`lang/grammarWords.ts`), in the practice run of §5.5, so a chapter's words can be met before it is read. It lies over the drawer, which leaves it the keys.
+  (`lang/grammarWords.ts`) and people's names too, in the practice run of §5.5, so a chapter's words can be met before it is read. What was gone through is kept by chapter
+  (`dushu.practiced.v1`), so the next run goes on from there after a restart, and its end can save all of the run's words. It lies over the drawer, which leaves it the keys.
 - Dialogs: the chapter drawer is a modal `role=dialog` (focus goes to the current chapter, Tab stays inside, Esc and close return focus to the opener;
   its list is windowed, so 2,000 chapters draw about 30 rows); the Aa and pinyin menus are labeled dialogs that take focus and give it back. Under
   640 px (a phone) they are bottom sheets (grabber, Done, at most 60% of the height, so the top of the page stays in view); on an iPad or a
@@ -1919,6 +1920,11 @@ Empty state explains what the app does in two sentences.
   highlighted (pinyin hidden). Space/click = reveal pinyin, gloss, speak. Grades Again/Hard/
   Good/Easy (keys 1–4) with the next interval shown on each button. Session summary at the end.
   Empty state when nothing is due (next due time).
+  **Both ways** (`settings.reviewBothWays`, on): once a word has left its minute steps, every other review (`srs.reps` odd) shows its meaning and its
+  sentence with a gap (`vocab/gap.ts`), and the word comes with the answer. A word with no sentence, or none that has it, is always asked by itself.
+  **Days, not hours** (`dueFrom`, `isDue`, `dueIn` in `core/srs.ts`): a card with an interval of days is due from 4 a.m. (this device's clock) of its
+  day, so what was learned last night is there this morning and flying east loses nothing (but never within four hours of the last answer). `srs.due` stays the exact time; only the question
+  "is it due" changed, so nothing stored or synced did. Minute steps count minutes.
   Motion (`review/motion.ts`, `swipe.ts`), small and short and only where it says something: the answer unfolds from the rule
   under the word (300 ms); a graded card leaves to the side of its grade (right remembered, left forgotten) as an inert copy
   hidden from screen readers while the next word settles in (about 300 ms in all, the next card usable at once); once the
@@ -1958,9 +1964,16 @@ Empty state explains what the app does in two sentences.
   `entryOfSaved` (`lang/words.ts`) make that card from a row and from a saved word. A fixed phrase is its own word, under its own key.
   The sense that was searched for leads (`searchedSense`). Phrases are kept as written (ums Leben kommen, feliz Navidad) and folded to look
   them up.
-- A word's everyday meaning first (`everyday` in `lang/spaced/core.ts`): when the short meaning in the hint file names a later sense
-  (argent "money", stazione "station"), that sense leads the card and the flashcard. Never a sense marked as a trade's, a region's or old,
-  and not when the first sense says it already.
+- A word's everyday meaning first. **Chinese**: `core/leadSense.ts` puts the sense a sentence means first (本 the classifier after a number, 刚 "just",
+  别 "don't", 先生 after a surname), by the words beside it; nothing is dropped and no reading changes. **Spanish, French, German, Italian, Portuguese,
+  Russian**: `everyday` in `lang/spaced/core.ts`, by the short meaning in the hint column: a later sense that says it leads, two words of one spelling
+  that score alike go by which says it (`saysHint`: avocat "lawyer" before the avocado), and when no sense says it the short meaning leads as a sense of
+  its own (pas "not"). `LEADING_KIND` names the kind of word meant where the treebanks do not tell (pt quarto the room). A wrong short meaning is corrected
+  in `scripts/lang/wikt/curated/<code>.json` and put in the built file by `scripts/lang/wikt/apply_hints.py`. **Japanese**: `lang/ja/leadSense.ts`, by hand.
+- Phrases of every day that the dictionaries lack (`lang/spaced/spoken.ts`: por qué, s'il vous plaît) are found by the search and on a saved card, and
+  never joined in a book. Several words that are no phrase are each looked up.
+- Known, for counting (`core/madeOfKnown.ts`): a Chinese word made of known words that says no more than they do (不是, 一个, 八点) is not new in a chapter's
+  count, Practice or the library's percent. A word of the HSK lists is always learned as itself (东西, 马上).
 - Review can take back its last answer (Undo, U: `store.undoReview` puts the old schedule back and deletes the log entry, unless the word
   changed since) and drop a word (I know this word, K: known, and its flashcard removed). The bar is drawn from the right answers still
   needed, with "{n} to see again" beside it; at the end the focus goes to the summary's title.

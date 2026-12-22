@@ -296,7 +296,7 @@
  },
  "A word read more than one way counts at its easiest reading, and is known in all of them (行 xíng is HSK 1, so 行 háng goes too).": {
   "where": [
-   "src/ui/vocab/vocab.ts"
+   "src/ui/vocab/markLevel.ts"
   ]
  },
  "A word you read past on {pages} pages over {days} days without looking it up counts as known, and loses its furigana in the New words and {scheme} modes. Looking it up takes it back off.": {
@@ -449,7 +449,7 @@
  },
  "Add {n}": {
   "where": [
-   "src/ui/vocab/vocab.ts"
+   "src/ui/vocab/markLevel.ts"
   ]
  },
  "Add “{title}”": {
@@ -623,7 +623,7 @@
  "All {n} words from {level} are already marked as known.": {
   "one": "All {n} word from {level} are already marked as known.",
   "where": [
-   "src/ui/vocab/vocab.ts"
+   "src/ui/vocab/markLevel.ts"
   ]
  },
  "Already in your library as “{title}”.": {
@@ -972,6 +972,11 @@
  "Cards": {
   "where": [
    "src/ui/vocab/practice.ts"
+  ]
+ },
+ "Cards ask both ways": {
+  "where": [
+   "src/ui/settings/settings.ts"
   ]
  },
  "Casual": {
@@ -2592,7 +2597,7 @@
  },
  "HSK 1 to {n}": {
   "where": [
-   "src/ui/vocab/vocab.ts"
+   "src/ui/vocab/markLevel.ts"
   ]
  },
  "HSK 2.0 levels, word frequency on the HSK list, and the HSK words CC-CEDICT lacks.": {
@@ -2678,6 +2683,11 @@
  "Hides the browser bars (F)": {
   "where": [
    "src/ui/reader/menus.ts"
+  ]
+ },
+ "Hiding pinyin up to a level doesn’t mark its words as known, so they count as new here.": {
+  "where": [
+   "src/ui/reader/wordsTab.ts"
   ]
  },
  "Higher level": {
@@ -3506,9 +3516,14 @@
    "src/ui/reader/wordsTab.ts"
   ]
  },
+ "Mark {level} as known": {
+  "where": [
+   "src/ui/reader/wordsTab.ts"
+  ]
+ },
  "Mark {level} as known?": {
   "where": [
-   "src/ui/vocab/vocab.ts"
+   "src/ui/vocab/markLevel.ts"
   ]
  },
  "Mark {word} as known": {
@@ -3531,7 +3546,7 @@
  "Marked {n} words as known.": {
   "one": "Marked {n} word as known.",
   "where": [
-   "src/ui/vocab/vocab.ts"
+   "src/ui/vocab/markLevel.ts"
   ]
  },
  "Meaning": {
@@ -4277,6 +4292,11 @@
  "On this page": {
   "where": [
    "src/ui/about/about.ts"
+  ]
+ },
+ "Once you have learned a word, every other review shows its meaning and its sentence with a gap, and you recall the word.": {
+  "where": [
+   "src/ui/settings/settings.ts"
   ]
  },
  "One": {
@@ -5247,6 +5267,12 @@
    "src/ui/library/library.ts",
    "src/ui/library/translateAhead.ts",
    "src/ui/popup/bookCard.ts"
+  ]
+ },
+ "Save all {n} words to flashcards": {
+  "one": "Save this word to flashcards",
+  "where": [
+   "src/ui/vocab/practice.ts"
   ]
  },
  "Save for offline use": {
@@ -6542,7 +6568,7 @@
  "The dictionary is not available.": {
   "where": [
    "src/ui/vocab/dictResults.ts",
-   "src/ui/vocab/vocab.ts"
+   "src/ui/vocab/markLevel.ts"
   ]
  },
  "The dictionary is still loading. Try again in a moment.": {
@@ -8553,7 +8579,7 @@
  },
  "Your saved flashcards are not changed.": {
   "where": [
-   "src/ui/vocab/vocab.ts"
+   "src/ui/vocab/markLevel.ts"
   ]
  },
  "Your streak has started.": {
@@ -8826,6 +8852,7 @@
  },
  "blank [the gap in a sentence]": {
   "where": [
+   "src/ui/review/review.ts",
    "src/ui/vocab/practice.ts"
   ]
  },
@@ -10300,7 +10327,7 @@
  "{from} to {to}": {
   "where": [
    "src/translate/chrome.ts",
-   "src/ui/vocab/vocab.ts"
+   "src/ui/vocab/markLevel.ts"
   ]
  },
  "{kind}, everywhere": {
@@ -10783,13 +10810,13 @@
  "{n} words will be added to your known words ({already} already known).": {
   "one": "{n} word will be added to your known words ({already} already known).",
   "where": [
-   "src/ui/vocab/vocab.ts"
+   "src/ui/vocab/markLevel.ts"
   ]
  },
  "{n} words will be added to your known words.": {
   "one": "{n} word will be added to your known words.",
   "where": [
-   "src/ui/vocab/vocab.ts"
+   "src/ui/vocab/markLevel.ts"
   ]
  },
  "{n}%": {

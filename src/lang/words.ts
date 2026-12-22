@@ -17,7 +17,10 @@ export function shortGlossOf(entries: readonly WordEntry[], max = 80): string {
     out = next;
   }
   if (out.length <= max) return out;
-  const plain = out.replace(/\s*\([^)]*\)/g, '').trim();
+  // Brackets inside brackets too: "dog (the species Canis familiaris (sometimes…))".
+  let plain = out;
+  for (let was = ''; was !== plain;) { was = plain; plain = plain.replace(/\s*\([^()]*\)/g, ''); }
+  plain = plain.trim();
   return plain.length <= max ? plain : `${plain.slice(0, max - 1).trimEnd()}…`;
 }
 
@@ -65,11 +68,14 @@ export function lookupOfEntry(engine: LangEngine, entry: WordEntry): WordLookup 
 
 /** The entry a saved word was made from, found again by its spelling, reading and meaning. */
 export function entryOfSaved(engine: LangEngine, it: Pick<VocabItem, 'id' | 'simp' | 'pinyin' | 'gloss'>): WordEntry | undefined {
-  const own = safeLookup(engine, it.simp).entries.filter((e) => e.head === it.simp && (!it.pinyin || !e.reading || e.reading === it.pinyin));
-  for (const e of own) {
+  const all = safeLookup(engine, it.simp).entries.filter((e) => e.head === it.simp);
+  const own = all.filter((e) => !it.pinyin || !e.reading || e.reading === it.pinyin);
+  // (Two words of one spelling can share an entry under the first one's reading: Russian замо́к "lock" is on the card of за́мок "castle".
+  // The meaning then says which it was, and the card keeps the reading it was saved with.)
+  for (const e of [...own, ...all.filter((x) => !own.includes(x))]) {
     // With the sense it was saved for first.
     const at = e.senses.findIndex((s) => shortGlossOf([{ ...e, senses: [s] }], 120) === it.gloss);
-    if (at >= 0) return { ...e, key: it.id, senses: [e.senses[at], ...e.senses.filter((_, i) => i !== at)] };
+    if (at >= 0) return { ...e, key: it.id, ...(own.includes(e) ? {} : { reading: it.pinyin }), senses: [e.senses[at], ...e.senses.filter((_, i) => i !== at)] };
   }
   return own[0] && { ...own[0], key: it.id };
 }

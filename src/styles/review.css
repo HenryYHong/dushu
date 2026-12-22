@@ -47,6 +47,9 @@ body[data-route='review'] #screen { overflow-x: clip; }
 .rev-word-long { font-size: 40px; }
 .rev-ctx { margin: var(--space-4) auto 0; max-width: 480px; color: var(--text-2); font-size: 18px; line-height: 1.8; text-align: left; overflow-wrap: anywhere; }
 .rev-ctx-tr { margin: var(--space-3) auto 0; max-width: 480px; color: var(--text-2); font-size: 15px; line-height: 1.6; text-align: left; overflow-wrap: anywhere; }
+.rev-ask { margin: 0 auto; max-width: 480px; font-size: 22px; line-height: 1.5; text-align: left; overflow-wrap: anywhere; }
+.rev-front-meaning .rev-ctx { font-size: 21px; color: var(--text); }
+.rev-back .rev-word { margin-bottom: var(--space-2); }
 .rev-ctx mark { background: var(--hl); color: var(--text); font-weight: 700; padding: 0 2px; border-radius: 3px; }
 .rev-back { margin-top: var(--space-5); padding-top: var(--space-4); border-top: 1px solid var(--hairline); transform-origin: 50% 0; }
 /* The answer keeps its room before it is shown, so the word does not jump up when it appears. */

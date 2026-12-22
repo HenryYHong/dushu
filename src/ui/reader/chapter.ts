@@ -1,6 +1,7 @@
 // One chapter on screen: a shell element per block, rendered in batches, with live updates for pinyin,
 // saved/known words and highlights. Segmentation happens once per block; settings changes touch existing nodes.
 import { hskLevels } from '../../core/hskLevel';
+import { countsAsKnown } from '../../core/madeOfKnown';
 import type { AppContext, Block, Chapter, Dictionary, Lexicon, Script, Settings, Token } from '../../types';
 import { inScript, lexiconInScript, segmentShown } from './shown';
 import { hereIn, placeHere, type HereFix } from '../../core/fixes';
@@ -200,6 +201,7 @@ export function createChapterView(o: ChapterViewOptions): ChapterView {
 
   // ---- visibility rule, memoized per word until known/saved words change
   const knownMemo = new Map<string, boolean>();
+  const counts = countsAsKnown(store, dict, !engine);
   const rule = () => {
     const s = settings();
     return {
@@ -207,7 +209,7 @@ export function createChapterView(o: ChapterViewOptions): ChapterView {
       hskThreshold: s.hskThreshold,
       isKnown: (w: string) => {
         let v = knownMemo.get(w);
-        if (v === undefined) { v = store.known.has(w); knownMemo.set(w, v); }
+        if (v === undefined) { v = counts(w); knownMemo.set(w, v); }
         return v;
       },
       hskLevel: hskLevels(dict),

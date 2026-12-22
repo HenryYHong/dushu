@@ -2504,5 +2504,13 @@
  "In the dictionary": "Im Wörterbuch",
  "Show more": "Mehr anzeigen",
  "Look up any word in Vocabulary: type the word, its pinyin or its meaning. It works offline too.": "Schlag unter Vokabeln jedes Wort nach: Gib das Wort, sein Pinyin oder seine Bedeutung ein. Das geht auch offline.",
- "Look up any word in Vocabulary: type the word or its meaning. It works offline too.": "Schlag unter Vokabeln jedes Wort nach: Gib das Wort oder seine Bedeutung ein. Das geht auch offline."
+ "Look up any word in Vocabulary: type the word or its meaning. It works offline too.": "Schlag unter Vokabeln jedes Wort nach: Gib das Wort oder seine Bedeutung ein. Das geht auch offline.",
+ "Cards ask both ways": "Karten fragen in beide Richtungen",
+ "Hiding pinyin up to a level doesn’t mark its words as known, so they count as new here.": "Pinyin bis zu einer Stufe auszublenden markiert deren Wörter nicht als bekannt. Deshalb zählen sie hier als neu.",
+ "Once you have learned a word, every other review shows its meaning and its sentence with a gap, and you recall the word.": "Sobald du ein Wort gelernt hast, zeigt jede zweite Wiederholung seine Bedeutung und seinen Satz mit einer Lücke, und du erinnerst dich an das Wort.",
+ "Mark {level} as known": "{level} als bekannt markieren",
+ "Save all {n} words to flashcards": {
+  "one": "Dieses Wort als Karteikarte speichern",
+  "other": "Alle {n} Wörter als Karteikarten speichern"
+ }
 }

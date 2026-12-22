@@ -186,6 +186,9 @@ const SHELF_EASE_MS = 6 * 30 + 300;
 const SEARCH_FROM = 6;
 const levelOf = (s: Sample): LevelKey => (/^(beginner|easy)/i.test(s.level ?? '') ? 'easy' : /^intermediate/i.test(s.level ?? '') ? 'intermediate' : 'advanced');
 
+/** The first book offered in Chinese (public/samples/index.json). */
+const FIRST_BOOK = 'xiandai-duanwen';
+
 export const mount: MountFn = (root, _params, ctx) => {
   const { store } = ctx;
   let alive = true;
@@ -349,9 +352,9 @@ export const mount: MountFn = (root, _params, ctx) => {
   function renderGrid(): void {
     headActions.appendChild(macBooks); // preserve the live control when replacing the empty-state card
     const jobs = importer.jobs;
-    // The easiest classic, one tap from its first page. While it is being added the library still counts as empty, so its card
+    // An easy classic, one tap from its first page: prose in today's Chinese before the Tang poems, which are short and not easy. While it is being added the library still counts as empty, so its card
     // stays (saying Opening…) until the book opens.
-    const first = samples.find((x) => levelOf(x) === 'easy') ?? samples[0];
+    const first = samples.find((x) => x.id === FIRST_BOOK) ?? samples.find((x) => levelOf(x) === 'easy') ?? samples[0];
     const startLabel = first ? `“${first.title}”` : null;
     const empty = !books.length && jobs.every((j) => j.label === startLabel);
     libraryTools.hidden = !books.length;
