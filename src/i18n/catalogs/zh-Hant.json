@@ -884,9 +884,6 @@
  "Scroll": "捲動",
  "Scroll puts each chapter in one long column.": "「捲動」會將每章排成一長欄。",
  "Search for a book, or paste a link to one": "搜尋書籍，或貼上書的連結",
- "Search vocabulary": "搜尋詞彙",
- "Search words and meanings": "搜尋詞和意思",
- "Search words, pinyin, meanings": "搜尋詞、拼音、意思",
  "Search your library": "搜尋你的書庫",
  "Searching…": "搜尋中…",
  "Secondary school": "中學",
@@ -2375,5 +2372,10 @@
  },
  "{n} words were left out: their strokes need the internet.": {
   "other": "有 {n} 個詞沒寫：筆順需要連網才能載入。"
- }
+ },
+ "Search your words or the dictionary": "搜尋你的詞彙或字典",
+ "In the dictionary": "字典結果",
+ "Show more": "顯示更多",
+ "Look up any word in Vocabulary: type the word, its pinyin or its meaning. It works offline too.": "在「詞彙」中可以查任何詞：輸入詞語、拼音或意思都行，離線也能用。",
+ "Look up any word in Vocabulary: type the word or its meaning. It works offline too.": "在「詞彙」中可以查任何詞：輸入詞語或意思都行，離線也能用。"
 }

@@ -11,6 +11,7 @@ import { compareReading } from './hskMatch';
 import type { ReadingChooser, ReadingSite } from './readingModel';
 import { byteMeter, dataSizes, fetchDataText, type Keep } from './dataFetch';
 import { UNSEEN_FLOOR } from './unseen';
+import { searchChinese } from './dictSearch';
 
 export { fetchDataText } from './dataFetch';
 export { UNSEEN_FLOOR } from './unseen';
@@ -807,6 +808,16 @@ class DictImpl implements Dictionary {
       this.floorMemo.set(w, f);
     }
     return f;
+  }
+
+  search(query: string, limit?: number): DictEntry[] {
+    return searchChinese({
+      rows: this.entries,
+      freq: (w) => this.freq(w),
+      level: (e) => this.hsk(e.simp, e.pinyin.toLowerCase().split(' '))?.hsk3,
+      listed: (w) => this.hsk(w)?.hsk3 !== undefined,
+      toSimplified: (t) => this.toSimplified(t),
+    }, query, limit);
   }
 
   hsk(word: string, pinyin?: readonly string[]): HskInfo | null {

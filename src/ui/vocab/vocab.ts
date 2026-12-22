@@ -11,6 +11,7 @@ import { ankiTsv, dueLabel, exportFileName, filterAndSort, reviewLine, vocabCsv,
 import { contextEl, pinyinEl, placeOf, scriptView, textAttrs } from './render';
 import { activeEngine, isChinese } from '../../lang/active';
 import { aidName, aidWord, levelCount, levelLabel, levelScheme } from '../../lang/labels';
+import { createDictResults } from './dictResults';
 import { createLookupsView } from './lookups';
 import { redraw } from './motion';
 import { applyPatch, focusedRow, planPatch, refocus } from './patch';
@@ -91,8 +92,14 @@ export const mount: MountFn = (root, _params, ctx) => {
 
   // ----------------------------------------------------------- toolbar ---
   const search = h('input', { class: 'input voc-search-input',
-    type: 'search', placeholder: isChinese() ? tt('Search words, pinyin, meanings') : tt('Search words and meanings'), 'aria-label': tt('Search vocabulary'), autocomplete: 'off',
+    type: 'search', placeholder: tt('Search your words or the dictionary'), 'aria-label': tt('Search your words or the dictionary'),
+    autocomplete: 'off', autocapitalize: 'none', spellcheck: false, enterkeyhint: 'search',
     oninput: () => { query = search.value; renderList(); },
+    // On a tablet or phone the keyboard covers what was found.
+    onkeydown: (e: Event) => {
+      const k = e as KeyboardEvent;
+      if (k.key === 'Enter' && !k.isComposing && matchMedia('(pointer: coarse)').matches) search.blur();
+    },
   });
   const sortSel = h('select', { class: 'select voc-sort', 'aria-label': tt('Sort'), onchange: () => {
     sort = sortSel.value as SortKey;
@@ -114,6 +121,7 @@ export const mount: MountFn = (root, _params, ctx) => {
 
   const list = h('div.voc-list', { role: 'list' });
   const count = h('div.voc-count.muted', { 'aria-live': 'polite' });
+  const inDict = createDictResults(ctx, (spellings) => items.some((it) => spellings.includes(it.simp) || (!!it.trad && spellings.includes(it.trad))));
 
   // ------------------------------------------------------------- list ---
   function shown(): VocabItem[] { return filterAndSort(items, query, sort); }
@@ -135,7 +143,7 @@ export const mount: MountFn = (root, _params, ctx) => {
     scriptView(settings.script, ctx.dictSync()).ready, uiLocale()]);
 
   function countLine(rows: VocabItem[]): string {
-    return query.trim() ? ttn(rows.length, '{n} match of {total}', '{n} matches of {total}', { total: num(items.length) }) : '';
+    return query.trim() && rows.length ? ttn(rows.length, '{n} match of {total}', '{n} matches of {total}', { total: num(items.length) }) : '';
   }
 
   function drawList(): void {
@@ -143,7 +151,9 @@ export const mount: MountFn = (root, _params, ctx) => {
     drawn = null;
     const rows = shown();
     count.textContent = countLine(rows);
-    toolbar.hidden = tools.hidden = items.length === 0;
+    sortSel.hidden = tools.hidden = items.length === 0;
+    inDict.update(query, rows.length);
+    if (!items.length && query.trim()) return;
     if (!items.length) {
       list.appendChild(h('div.empty.voc-empty', null,
         // Pengu with a book: the words come from reading.
@@ -154,10 +164,7 @@ export const mount: MountFn = (root, _params, ctx) => {
       ));
       return;
     }
-    if (!rows.length) {
-      list.appendChild(h('div.empty', null, tt('Nothing matches "{query}".', { query: query.trim() })));
-      return;
-    }
+    if (!rows.length) return;
     const now = Date.now();
     const d: DrawnList = { with: drawnWith(), keys: rows.map((it) => it.id), rows: new Map(), shows: new Map(), due: new Map() };
     for (const it of rows) {
@@ -416,7 +423,7 @@ export const mount: MountFn = (root, _params, ctx) => {
   const tabSaved = tabBtn('saved', tt('Saved'));
   const tabLookups = tabBtn('lookups', tt('Looked up'));
   const tabs = h('div.rd-seg.voc-tabs', { role: 'group', 'aria-label': tt('Words to show') }, tabSaved, tabLookups);
-  const savedPane = h('div.voc-saved', null, knownPanel, h('div.voc-bar', null, toolbar), count, list);
+  const savedPane = h('div.voc-saved', null, knownPanel, h('div.voc-bar', null, toolbar), count, list, inDict.el);
   function setTab(t: Tab, remember = false): void {
     tab = t;
     tabSaved.setAttribute('aria-pressed', String(t === 'saved'));
@@ -455,6 +462,7 @@ export const mount: MountFn = (root, _params, ctx) => {
     // The first list is simply there; later ones show what changed.
     renderList(listed);
     listed = true;
+    inDict.redraw();
     renderKnown();
     // With nothing saved yet, open on what was looked up (unless a tab was chosen before).
     if (!items.length && !savedTab()) setTab('lookups');
@@ -466,11 +474,11 @@ export const mount: MountFn = (root, _params, ctx) => {
     if (what === 'known') { renderKnown(); void refreshHead(); }
     if (what === 'lookups') { void lookups.refresh(); void refreshHead(); }
   });
-  const offSettings = ctx.settings.subscribe((s) => { settings = s; renderList(); lookups.render(); });
+  const offSettings = ctx.settings.subscribe((s) => { settings = s; renderList(); inDict.redraw(); lookups.render(); });
   void load();
   void lookups.refresh();
   // Converting sentences to the reader's script needs the dictionary; draw again once it is there.
   if (settings.script !== 'original' && !ctx.dictSync()) void ctx.dict().then(() => { if (alive) renderList(); }, () => {});
 
-  return () => { alive = false; offChange(); offSettings(); };
+  return () => { alive = false; inDict.dispose(); offChange(); offSettings(); };
 };

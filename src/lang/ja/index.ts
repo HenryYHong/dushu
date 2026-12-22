@@ -1,4 +1,5 @@
 import { ttx } from '../../i18n';
+import { bestSense, glossQuery } from '../../core/dictSearch';
 // The Japanese engine: IPADIC morphemes (ipadic.ts) grouped into learner words (words.ts), keyed and defined by JMdict,
 // with furigana (ruby.ts) and KANJIDIC2 for the kanji. Contract: src/lang/types.ts.
 import type { RubyPart, RubySpan, Token } from '../../types';
@@ -7,7 +8,7 @@ import { Jmdict, Kanjidic, fetchBytes, gunzip, headOf, yieldToEventLoop, type En
 import { deinflect, posFits } from './deinflect';
 import { describeForms } from './forms';
 import { IPADIC_FILES, Ipadic, type IpadicFiles, type Morpheme } from './ipadic';
-import { foldReading, hasKanji, isAllKana, isHiraganaCode, isKanaCode, isKanjiCode, readingVariants, shiftRow, toHiragana, toKatakana } from './kana';
+import { foldReading, fromRomaji, hasKanji, isAllKana, isHiraganaCode, isKanaCode, isKanjiCode, readingVariants, shiftRow, toHiragana, toKatakana } from './kana';
 import { numberParts } from './numbers';
 import { alignRuby } from './ruby';
 import { isPosTag, isFringeSense, isMarkedSense, posText, tagNotes } from './tags';
@@ -300,6 +301,9 @@ function posScore(cls: WordClass | undefined, ctype: string, pos: ReadonlySet<st
 }
 
 /** An entry for a form: its score, the kanji and kana forms that matched, and whether it is read the way asked (when asked). */
+/** JMdict's tags of a sense few people use now. */
+const RARE_TAGS = new Set(['arch', 'obs', 'rare', 'dated', 'vulg', 'sl', 'net-sl', 'hist', 'poet', 'X', 'derog']);
+
 interface Ranked { e: Entry; score: number; kanji: number; kana: number; read: boolean }
 
 // --------------------------------------------------------------- engine ---
@@ -2140,6 +2144,67 @@ class JaEngine implements LangEngine {
   }
 
   // ---------------------------------------------------------- the rest ---
+
+  /** What a learner types: a word in kanji or kana, its start, its reading in Latin letters (toshokan), or a meaning. Best first. */
+  search(query: string, limit = 60): WordEntry[] {
+    const typed = query.normalize('NFKC').trim();
+    if (!typed) return [];
+    const jm = this.jm;
+    const best = new Map<number, { score: number; form: string }>();
+    const put = (id: number, score: number, form = ''): void => {
+      const was = best.get(id);
+      if (!was || was.score < score) best.set(id, { score, form });
+    };
+    const spelled = (form: string, exact: number): void => {
+      for (const id of jm.ids(form)) put(id, exact, form);
+      for (const longer of jm.formsStartingWith(form)) {
+        for (const id of jm.ids(longer)) put(id, 42 - 3 * Math.min(longer.length - form.length, 8), longer);
+      }
+    };
+    // A form of a word (食べました).
+    const formOf = (form: string): void => {
+      for (const e of this.lookup(form).entries.slice(0, 3)) {
+        for (const id of jm.ids(e.head)) if (headOf(jm.entry(id)) === e.head) put(id, 90, e.head);
+      }
+    };
+    if ([...typed].some((c) => isKanaCode(c.charCodeAt(0)) || isKanjiCode(c.codePointAt(0)!))) {
+      spelled(typed, 200);
+      if (isAllKana(typed)) { spelled(toHiragana(typed), 180); spelled(toKatakana(typed), 180); }
+      if (!jm.has(typed)) formOf(typed);
+    } else {
+      const kana = fromRomaji(typed);
+      if (kana) {
+        // こんにちは and こんばんは end in は, said wa.
+        if (kana.length > 2 && kana.endsWith('わ')) spelled(`${kana.slice(0, -1)}は`, 92);
+        spelled(kana, 92);
+        spelled(toKatakana(kana), 92);
+        // づ and ぢ are said, and typed, as ず and じ (tsuzuku: つづく).
+        if (/[ずじ]/.test(kana)) spelled(kana.replace(/ず/g, 'づ').replace(/じ/g, 'ぢ'), 88);
+        if (kana.length > 3 && !best.size) formOf(kana);
+      }
+      const gloss = glossQuery(typed);
+      if (gloss && gloss.text.length > 1) {
+        for (const id of jm.idsWithText(gloss.text, 6000)) {
+          const senses = jm.entry(id).senses.map((s) => ({ glosses: s.glosses, notes: s.tags.some((t) => RARE_TAGS.has(t)) ? ['rare'] : undefined }));
+          put(id, bestSense(senses, gloss));
+        }
+      }
+    }
+    const rows = [...best].filter(([, r]) => r.score > 0).map(([id, r]) => {
+      const e = jm.entry(id);
+      const f = [...e.kanji, ...e.kana].find((x) => x.text === r.form);
+      // The spelling typed is a common one of the word's own (は of 羽 is not).
+      const own = !r.form || (f?.common ?? false) || !e.common;
+      return { e, form: r.form, score: r.score + (e.common ? 14 : 0) + (e.level ? 10 + 3 * (6 - e.level) : 0) - (own ? 0 : 10) };
+    });
+    // Alike otherwise, the shorter word: 駅 before ガソリンスタンド for "station".
+    const length = (r: { e: Entry; form: string }): number => (r.form || headOf(r.e)).length;
+    rows.sort((a, b) => b.score - a.score || length(a) - length(b) || a.e.id - b.e.id);
+    return rows.slice(0, limit).map(({ e, form }) => {
+      const kanji = e.kanji.findIndex((f) => f.text === form && !f.flags.includes('S'));
+      return this.toEntry({ e, score: 0, kanji, kana: e.kana.findIndex((f) => f.text === form), read: true }, form || headOf(e));
+    });
+  }
 
   normalize(word: string): string {
     const text = word.trim();

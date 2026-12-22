@@ -927,9 +927,6 @@
  "Scroll": "Défilement",
  "Scroll puts each chapter in one long column.": "Défilement met chaque chapitre dans une longue colonne.",
  "Search for a book, or paste a link to one": "Cherchez un livre, ou collez un lien vers un livre",
- "Search vocabulary": "Rechercher dans le vocabulaire",
- "Search words and meanings": "Rechercher des mots et des sens",
- "Search words, pinyin, meanings": "Rechercher des mots, du pinyin, des sens",
  "Search your library": "Rechercher dans votre bibliothèque",
  "Searching…": "Recherche…",
  "Secondary school": "Secondaire",
@@ -2624,5 +2621,10 @@
   "one": "Un mot a été laissé de côté : ses traits demandent internet.",
   "many": "{n} mots ont été laissés de côté : leurs traits demandent internet.",
   "other": "{n} mots ont été laissés de côté : leurs traits demandent internet."
- }
+ },
+ "Search your words or the dictionary": "Chercher dans vos mots ou le dictionnaire",
+ "In the dictionary": "Dans le dictionnaire",
+ "Show more": "Afficher plus",
+ "Look up any word in Vocabulary: type the word, its pinyin or its meaning. It works offline too.": "Cherchez n’importe quel mot dans Vocabulaire : tapez le mot, son pinyin ou son sens. Cela marche aussi hors ligne.",
+ "Look up any word in Vocabulary: type the word or its meaning. It works offline too.": "Cherchez n’importe quel mot dans Vocabulaire : tapez le mot ou son sens. Cela marche aussi hors ligne."
 }

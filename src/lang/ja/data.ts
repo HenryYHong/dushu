@@ -214,6 +214,28 @@ export class Jmdict {
     return out;
   }
 
+  /**
+   * Entry ids whose line has `text` as whole words in its meanings. The file is one string, so this is a plain search of it
+   * (about 10 ms); `limit` stops at a word that is in thousands of them.
+   */
+  idsWithText(text: string, limit: number): number[] {
+    const out: number[] = [];
+    const letter = /[\p{L}\p{N}]/u;
+    for (const t of new Set([text, text.charAt(0).toUpperCase() + text.slice(1)])) {
+      for (let i = this.text.indexOf(t); i >= 0 && out.length < limit; i = this.text.indexOf(t, i + 1)) {
+        if (letter.test(this.text.charAt(i - 1)) || letter.test(this.text.charAt(i + t.length))) continue;
+        let lo = 0;
+        let hi = this.count - 1;
+        while (lo < hi) {
+          const mid = (lo + hi + 1) >> 1;
+          if (this.starts[mid] <= i) lo = mid; else hi = mid - 1;
+        }
+        if (out[out.length - 1] !== lo) out.push(lo);
+      }
+    }
+    return [...new Set(out)];
+  }
+
   /** Entry ids on the JLPT list of `level` (1 = N5). */
   levelIdsOf(level: number): readonly number[] {
     return this.levelIds[level] ?? [];

@@ -126,7 +126,8 @@ describe('vocab screen', () => {
     input.value = 'love'; input.dispatchEvent(new Event('input'));
     expect(root.querySelectorAll('.voc-row')).toHaveLength(1);
     input.value = 'zzz'; input.dispatchEvent(new Event('input'));
-    expect(root.textContent).toContain('Nothing matches');
+    // Once the dictionary (none here) has answered too.
+    await until(() => root.textContent!.includes('Nothing matches'));
     input.value = ''; input.dispatchEvent(new Event('input'));
     root.querySelector<HTMLButtonElement>('.voc-remove')!.click();
     await until(() => root.querySelectorAll('.voc-row').length === 1);

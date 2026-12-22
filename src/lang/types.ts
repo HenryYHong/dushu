@@ -123,6 +123,11 @@ export interface LangEngine {
    */
   hint(token: Token): string | undefined;
   /**
+   * Entries for what a learner types: a word (or its start, or a form of it), or a meaning. Best first. Japanese also takes
+   * the reading in kana or in Latin letters (toshokan).
+   */
+  search?(query: string, limit?: number): WordEntry[];
+  /**
    * A new book opens: forget what the last one taught the engine (the names it uses). Given the book's text, learn its names
    * up front, so a name that starts a sentence on the first page is read as one (Platero y yo opens "Platero es pequeño").
    * Optional; without it an engine learns a book's names as it reads its paragraphs.

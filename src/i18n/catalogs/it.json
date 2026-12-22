@@ -927,9 +927,6 @@
  "Scroll": "Scorrimento",
  "Scroll puts each chapter in one long column.": "Scorrimento mette ogni capitolo in un'unica lunga colonna.",
  "Search for a book, or paste a link to one": "Cerca un libro o incolla un link",
- "Search vocabulary": "Cerca nel vocabolario",
- "Search words and meanings": "Cerca parole e significati",
- "Search words, pinyin, meanings": "Cerca parole, pinyin, significati",
  "Search your library": "Cerca nella libreria",
  "Searching…": "Ricerca…",
  "Secondary school": "Scuola secondaria",
@@ -2624,5 +2621,10 @@
   "one": "Una parola è rimasta fuori: i suoi tratti richiedono internet.",
   "many": "{n} parole sono rimaste fuori: i loro tratti richiedono internet.",
   "other": "{n} parole sono rimaste fuori: i loro tratti richiedono internet."
- }
+ },
+ "Search your words or the dictionary": "Cerca nelle tue parole o nel dizionario",
+ "In the dictionary": "Nel dizionario",
+ "Show more": "Mostra altro",
+ "Look up any word in Vocabulary: type the word, its pinyin or its meaning. It works offline too.": "Cerca qualsiasi parola in Vocabolario: scrivi la parola, il suo pinyin o il suo significato. Funziona anche offline.",
+ "Look up any word in Vocabulary: type the word or its meaning. It works offline too.": "Cerca qualsiasi parola in Vocabolario: scrivi la parola o il suo significato. Funziona anche offline."
 }

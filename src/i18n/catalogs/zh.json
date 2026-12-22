@@ -884,9 +884,6 @@
  "Scroll": "滚动",
  "Scroll puts each chapter in one long column.": "“滚动”会把每章排成一整列长文。",
  "Search for a book, or paste a link to one": "搜索书籍，或粘贴书的链接",
- "Search vocabulary": "搜索词汇",
- "Search words and meanings": "搜索词语和释义",
- "Search words, pinyin, meanings": "搜索词语、拼音、释义",
  "Search your library": "搜索书架",
  "Searching…": "搜索中…",
  "Secondary school": "中学",
@@ -2375,5 +2372,10 @@
  },
  "{n} words were left out: their strokes need the internet.": {
   "other": "有 {n} 个词没写：笔顺需要联网才能加载。"
- }
+ },
+ "Search your words or the dictionary": "搜索你的词汇或词典",
+ "In the dictionary": "词典结果",
+ "Show more": "显示更多",
+ "Look up any word in Vocabulary: type the word, its pinyin or its meaning. It works offline too.": "在“词汇”中可以查任何词：输入词语、拼音或意思都行，离线也能用。",
+ "Look up any word in Vocabulary: type the word or its meaning. It works offline too.": "在“词汇”中可以查任何词：输入词语或意思都行，离线也能用。"
 }

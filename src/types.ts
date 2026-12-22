@@ -109,6 +109,8 @@ export interface Dictionary {
     /** The paragraph's own script (core/text.ts detectScript), worked out when the reading model first asks. */
     script?: () => string;
   }): string[];
+  /** Entries for what a learner types: a word (or its start), its pinyin with or without tones, or a meaning. Best first. */
+  search?(query: string, limit?: number): DictEntry[];
   toSimplified(text: string): string;
   toTraditional(text: string): string;
   /** Hands pinyinFor the reading model (core/readingModel.ts) once it has loaded; null takes it away. */

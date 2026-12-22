@@ -56,6 +56,7 @@ const HOW_TO = () => [
   tt('Choose how much pinyin you want: none, all, only words you haven\'t marked as known, or only words above your HSK level.'),
   tt('Tap a word for its pinyin, meaning and characters. Tap it twice for the whole sentence and its translation. With a mouse you can also drag across a sentence.'),
   tt('Star a word to study it later. Mark a word as known and its pinyin goes away.'),
+  tt('Look up any word in Vocabulary: type the word, its pinyin or its meaning. It works offline too.'),
   tt('Open Review once a day. It brings back the words you starred or looked up, with longer gaps as you remember them.'),
   tt('Before you read a chapter, open Words in the chapter list and tap Practice. You learn its new words as cards, in their sentences, by ear, or by writing them stroke by stroke.'),
 ];
@@ -236,6 +237,7 @@ function buildOtherPage(meta: DataMeta | null, loading: boolean): HTMLElement {
     furigana
       ? tt('Star a word to study it later. Mark a word as known and its {aid} go away.', { aid: aidWord() })
       : tt('Star a word to study it later. Mark a word as known and its {aid} goes away.', { aid: aidWord() }),
+    tt('Look up any word in Vocabulary: type the word or its meaning. It works offline too.'),
     tt('Open Review once a day. It brings back the words you starred or looked up, with longer gaps as you remember them.'),
     tt('Before you read a chapter, open Words in the chapter list and tap Practice. You learn its new words as cards, in their sentences or by ear.'),
   ];

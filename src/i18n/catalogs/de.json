@@ -906,9 +906,6 @@
  "Scroll": "Scrollen",
  "Scroll puts each chapter in one long column.": "„Scrollen“ zeigt jedes Kapitel in einer langen Spalte.",
  "Search for a book, or paste a link to one": "Suche ein Buch oder füge einen Link dazu ein",
- "Search vocabulary": "Vokabeln durchsuchen",
- "Search words and meanings": "Wörter und Bedeutungen durchsuchen",
- "Search words, pinyin, meanings": "Wörter, Pinyin, Bedeutungen durchsuchen",
  "Search your library": "Bibliothek durchsuchen",
  "Searching…": "Suche läuft…",
  "Secondary school": "Sekundarstufe",
@@ -2502,5 +2499,10 @@
  "{n} words were left out: their strokes need the internet.": {
   "one": "Ein Wort fehlt: Seine Striche brauchen Internet.",
   "other": "{n} Wörter fehlen: Ihre Striche brauchen Internet."
- }
+ },
+ "Search your words or the dictionary": "Deine Wörter oder das Wörterbuch durchsuchen",
+ "In the dictionary": "Im Wörterbuch",
+ "Show more": "Mehr anzeigen",
+ "Look up any word in Vocabulary: type the word, its pinyin or its meaning. It works offline too.": "Schlag unter Vokabeln jedes Wort nach: Gib das Wort, sein Pinyin oder seine Bedeutung ein. Das geht auch offline.",
+ "Look up any word in Vocabulary: type the word or its meaning. It works offline too.": "Schlag unter Vokabeln jedes Wort nach: Gib das Wort oder seine Bedeutung ein. Das geht auch offline."
 }

@@ -1595,6 +1595,7 @@
  },
  "Could not open the word card.": {
   "where": [
+   "src/ui/vocab/dictResults.ts",
    "src/ui/vocab/lookups.ts",
    "src/ui/vocab/vocab.ts"
   ]
@@ -2801,6 +2802,11 @@
    "src/ui/reader/wordsTab.ts"
   ]
  },
+ "In the dictionary": {
+  "where": [
+   "src/ui/vocab/dictResults.ts"
+  ]
+ },
  "In the order they first come up": {
   "where": [
    "src/ui/reader/wordsTab.ts"
@@ -3313,6 +3319,16 @@
  "Look up a word by": {
   "where": [
    "src/ui/settings/settings.ts"
+  ]
+ },
+ "Look up any word in Vocabulary: type the word or its meaning. It works offline too.": {
+  "where": [
+   "src/ui/about/about.ts"
+  ]
+ },
+ "Look up any word in Vocabulary: type the word, its pinyin or its meaning. It works offline too.": {
+  "where": [
+   "src/ui/about/about.ts"
   ]
  },
  "Look up on": {
@@ -4123,7 +4139,7 @@
  },
  "Nothing matches \"{query}\".": {
   "where": [
-   "src/ui/vocab/vocab.ts"
+   "src/ui/vocab/dictResults.ts"
   ]
  },
  "Nothing matches.": {
@@ -5287,6 +5303,7 @@
  },
  "Saved": {
   "where": [
+   "src/ui/vocab/dictResults.ts",
    "src/ui/vocab/vocab.ts"
   ]
  },
@@ -5378,29 +5395,20 @@
    "src/ui/library/findBooks.ts"
   ]
  },
- "Search vocabulary": {
-  "where": [
-   "src/ui/vocab/vocab.ts"
-  ]
- },
- "Search words and meanings": {
-  "where": [
-   "src/ui/vocab/vocab.ts"
-  ]
- },
- "Search words, pinyin, meanings": {
-  "where": [
-   "src/ui/vocab/vocab.ts"
-  ]
- },
  "Search your library": {
   "where": [
    "src/ui/library/library.ts"
   ]
  },
+ "Search your words or the dictionary": {
+  "where": [
+   "src/ui/vocab/vocab.ts"
+  ]
+ },
  "Searching…": {
   "where": [
-   "src/ui/library/findBooks.ts"
+   "src/ui/library/findBooks.ts",
+   "src/ui/vocab/dictResults.ts"
   ]
  },
  "Secondary school": {
@@ -5626,6 +5634,11 @@
  "Show me": {
   "where": [
    "src/ui/vocab/practice.ts"
+  ]
+ },
+ "Show more": {
+  "where": [
+   "src/ui/vocab/dictResults.ts"
   ]
  },
  "Show pinyin": {
@@ -6528,6 +6541,7 @@
  },
  "The dictionary is not available.": {
   "where": [
+   "src/ui/vocab/dictResults.ts",
    "src/ui/vocab/vocab.ts"
   ]
  },

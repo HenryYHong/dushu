@@ -888,9 +888,6 @@
  "Scroll": "스크롤",
  "Scroll puts each chapter in one long column.": "스크롤은 각 장을 긴 한 단으로 보여 줘요.",
  "Search for a book, or paste a link to one": "책을 검색하거나 책 링크를 붙여넣으세요",
- "Search vocabulary": "단어장 검색",
- "Search words and meanings": "단어와 뜻 검색",
- "Search words, pinyin, meanings": "단어, 병음, 뜻 검색",
  "Search your library": "서재 검색",
  "Searching…": "검색 중…",
  "Secondary school": "중학교",
@@ -2385,5 +2382,10 @@
  },
  "{n} words were left out: their strokes need the internet.": {
   "other": "단어 {n}개는 획순을 받으려면 인터넷이 필요해서 뺐어요."
- }
+ },
+ "Search your words or the dictionary": "내 단어나 사전에서 검색",
+ "In the dictionary": "사전",
+ "Show more": "더 보기",
+ "Look up any word in Vocabulary: type the word, its pinyin or its meaning. It works offline too.": "단어장에서 어떤 단어든 찾을 수 있어요. 단어, 병음, 뜻 중 하나를 입력하세요. 오프라인에서도 돼요.",
+ "Look up any word in Vocabulary: type the word or its meaning. It works offline too.": "단어장에서 어떤 단어든 찾을 수 있어요. 단어나 뜻을 입력하세요. 오프라인에서도 돼요."
 }

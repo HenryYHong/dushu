@@ -1946,6 +1946,13 @@ Empty state explains what the app does in two sentences.
   Show me brings the word back. A word whose strokes cannot be loaded is passed over. The word card's Stroke order has Write it, over the
   gray outline. `offerModes` shows only the ways this run's words allow. At the end the missed words can be saved to the flashcards at
   once, and a chapter's Practice (the reader's Words tab) goes on with the next 20.
+- Dictionary search (`ui/vocab/dictResults.ts` under the search box of Vocabulary › Saved): any word by its spelling, its reading or
+  its meaning, from the dictionary already on the device, so it works offline. `Dictionary.search` (`core/dictSearch.ts`) and
+  `LangEngine.search` read every row once per search (30 to 100 ms on the Mac) and keep no index, since memory on an iPad is worth
+  more. A row's score is how well it answers (the meaning itself over a phrase that ends in it, "train station", over one that starts
+  with it, "station wagon"; first meanings over later ones; whole reading over the start of one) plus how common the word is (corpus
+  count or rank, HSK or JLPT level). Pinyin with or without tones, spaces or ü; Japanese also in Latin letters (`fromRomaji`); forms
+  of a word (comiendo, 食べました) and fixed phrases (sin embargo) too. A search waits 160 ms after the last key.
 - Review can take back its last answer (Undo, U: `store.undoReview` puts the old schedule back and deletes the log entry, unless the word
   changed since) and drop a word (I know this word, K: known, and its flashcard removed). The bar is drawn from the right answers still
   needed, with "{n} to see again" beside it; at the end the focus goes to the summary's title.

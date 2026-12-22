@@ -885,9 +885,6 @@
  "Scroll": "スクロール",
  "Scroll puts each chapter in one long column.": "「スクロール」では、各章を1列に続けて表示します。",
  "Search for a book, or paste a link to one": "本を検索するか、本へのリンクを貼り付けてください",
- "Search vocabulary": "単語帳を検索",
- "Search words and meanings": "単語と意味を検索",
- "Search words, pinyin, meanings": "単語、ピンイン、意味を検索",
  "Search your library": "ライブラリを検索",
  "Searching…": "検索中…",
  "Secondary school": "中学校",
@@ -2379,5 +2376,10 @@
  },
  "{n} words were left out: their strokes need the internet.": {
   "other": "{n}語は筆順の読み込みにインターネットが必要なため、省きました。"
- }
+ },
+ "Search your words or the dictionary": "自分の単語や辞書を検索",
+ "In the dictionary": "辞書",
+ "Show more": "もっと見る",
+ "Look up any word in Vocabulary: type the word, its pinyin or its meaning. It works offline too.": "単語帳では、どんな単語でも調べられます。単語、ピンイン、意味のどれかを入力してください。オフラインでも使えます。",
+ "Look up any word in Vocabulary: type the word or its meaning. It works offline too.": "単語帳では、どんな単語でも調べられます。単語か意味を入力してください。オフラインでも使えます。"
 }

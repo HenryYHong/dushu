@@ -449,6 +449,13 @@ export function withOwnDictionary(engine: LangEngine): LangEngine {
     rankLevel: engine.rankLevel ? (k) => engine.rankLevel!(k) : undefined,
     rankLevelWords: engine.rankLevelWords ? (m) => engine.rankLevelWords!(m) : undefined,
     hint,
+    // The rows found, with the meanings the card will show.
+    search: engine.search ? (query, limit) => {
+      const table = tableFor(engine.id);
+      const rows = engine.search!(query, limit);
+      const own = table ? rows.map((e) => swap(table, e, engine.keyOf ? engine.keyOf(e.head) : engine.normalize(e.head)) ?? e) : rows;
+      return leveled({ entries: own } as WordLookup).entries;
+    } : undefined,
     beginBook: engine.beginBook ? (text) => engine.beginBook!(text) : undefined,
     // Its sources credited too (About) while its meanings are the ones shown.
     get meta() {

@@ -948,9 +948,6 @@
  "Scroll": "Прокрутка",
  "Scroll puts each chapter in one long column.": "«Прокрутка» показывает каждую главу одной длинной колонкой.",
  "Search for a book, or paste a link to one": "Найдите книгу или вставьте ссылку на неё",
- "Search vocabulary": "Поиск по моим словам",
- "Search words and meanings": "Поиск по словам и значениям",
- "Search words, pinyin, meanings": "Поиск по словам, пиньиню, значениям",
  "Search your library": "Поиск по библиотеке",
  "Searching…": "Поиск…",
  "Secondary school": "Средняя школа",
@@ -2745,5 +2742,10 @@
   "few": "Пропущено {n} слова: для их черт нужен интернет.",
   "many": "Пропущено {n} слов: для их черт нужен интернет.",
   "other": "Пропущено {n} слова: для их черт нужен интернет."
- }
+ },
+ "Search your words or the dictionary": "Поиск по вашим словам и словарю",
+ "In the dictionary": "В словаре",
+ "Show more": "Показать ещё",
+ "Look up any word in Vocabulary: type the word, its pinyin or its meaning. It works offline too.": "В разделе «Мои слова» можно найти любое слово: введите само слово, его пиньинь или значение. Работает и без интернета.",
+ "Look up any word in Vocabulary: type the word or its meaning. It works offline too.": "В разделе «Мои слова» можно найти любое слово: введите само слово или его значение. Работает и без интернета."
 }

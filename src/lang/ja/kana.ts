@@ -40,6 +40,33 @@ export function isAllKana(s: string): boolean {
   return true;
 }
 
+const ROMAJI: Record<string, string> = Object.fromEntries((
+  'a あ i い u う e え o お ka か ki き ku く ke け ko こ ga が gi ぎ gu ぐ ge げ go ご sa さ shi し si し su す se せ so そ ' +
+  'za ざ ji じ zi じ zu ず ze ぜ zo ぞ ta た chi ち ti ち tsu つ tu つ te て to と da だ di ぢ du づ de で do ど ' +
+  'na な ni に nu ぬ ne ね no の ha は hi ひ fu ふ hu ふ he へ ho ほ ba ば bi び bu ぶ be べ bo ぼ pa ぱ pi ぴ pu ぷ pe ぺ po ぽ ' +
+  'ma ま mi み mu む me め mo も ya や yu ゆ yo よ ra ら ri り ru る re れ ro ろ wa わ wo を ' +
+  'kya きゃ kyu きゅ kyo きょ gya ぎゃ gyu ぎゅ gyo ぎょ sha しゃ shu しゅ sho しょ sya しゃ syu しゅ syo しょ ja じゃ ju じゅ jo じょ ' +
+  'jya じゃ jyu じゅ jyo じょ zya じゃ zyu じゅ zyo じょ cha ちゃ chu ちゅ cho ちょ tya ちゃ tyu ちゅ tyo ちょ nya にゃ nyu にゅ nyo にょ ' +
+  'hya ひゃ hyu ひゅ hyo ひょ bya びゃ byu びゅ byo びょ pya ぴゃ pyu ぴゅ pyo ぴょ mya みゃ myu みゅ myo みょ rya りゃ ryu りゅ ryo りょ ' +
+  'fa ふぁ fi ふぃ fe ふぇ fo ふぉ she しぇ je じぇ che ちぇ').split(' ').reduce<[string, string][]>((out, x, i, all) => (i % 2 ? [...out, [all[i - 1], x]] : out), []));
+
+/** Latin letters as hiragana (toshokan → としょかん, gakkō → がっこう), or null when they do not spell Japanese. */
+export function fromRomaji(s: string): string | null {
+  let r = s.toLowerCase().normalize('NFD').replace(/([aeiou])[\u0302\u0304]/g, (_, v: string) => v + (v === 'o' ? 'u' : v)).normalize('NFC').replace(/[\s-]/g, '');
+  let out = '';
+  while (r) {
+    // ん: before a consonant, at the end, or marked off with an apostrophe (kin'en).
+    if (/^n(?:'|$|[^aeiouy'])/.test(r)) { out += 'ん'; r = r.slice(r[1] === "'" ? 2 : 1); continue; }
+    // A doubled consonant: っ (kitte, matcha).
+    if (/^(?:([bcdfghjkmpqrstvwyz])\1|tch)/.test(r)) { out += 'っ'; r = r.slice(1); continue; }
+    const n = [3, 2, 1].find((k) => r.length >= k && ROMAJI[r.slice(0, k)]);
+    if (!n) return null;
+    out += ROMAJI[r.slice(0, n)];
+    r = r.slice(n);
+  }
+  return out || null;
+}
+
 /** Hiragana with the long-vowel mark spelled out as the vowel it lengthens (ラーメン → らあめん), for comparing readings. */
 export function foldReading(s: string): string {
   const h = toHiragana(s);

@@ -154,6 +154,8 @@ Machine translation is a help, not a proof. Names keep their readings, and the d
 
 ## Words you looked up
 
+To look up a word that isn't in front of you, type it in the search box on the Vocabulary page: the word, its pinyin, or its meaning (`图书馆`, `tushuguan` and `library` all find it). It works offline.
+
 Every word you tap while reading is kept on the Vocabulary page under **Looked up**, day by day (Today, Yesterday, then dates), with its pinyin, meaning, the sentence it was in and the book. Tap one for its card, star it to add it to your flashcards, or remove it. **Practice** runs quick flashcards over one day or the last 7 days: Show (or Space), then Again or Got it (1 or 2). Practice does not change your flashcards' schedule. Stepping through words with Prev and Next in a card does not add them.
 
 ## Bookmarks and full screen

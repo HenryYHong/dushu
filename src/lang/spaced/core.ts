@@ -7,6 +7,7 @@
 // follows the cut names a key to try (what precedes the cut plus what the rule removed). Spanish has 600,000 forms; this
 // keeps them in 0.15 MB and a few thousand short arrays.
 import { fetchDataBytes } from '../../core/dataFetch';
+import { bestSense, glossQuery, glossScore } from '../../core/dictSearch';
 import type { Token } from '../../types';
 import type { LangEngine, LangId, Sense, WordEntry, WordLookup } from '../types';
 import { CONTEXT_MARGIN, type ContextChoice, type ContextQuery, type ContextReading, type ContextRule, type ContextWord } from './context';
@@ -2658,6 +2659,56 @@ export class SpacedEngine implements LangEngine {
       entry.senses.push(...senses.slice(0, Math.max(0, room)));
     }
     return out.filter((e) => e.senses.length);
+  }
+
+  /** What a learner types: a word (accents or not), its start, a form of it, a fixed phrase, or a meaning. Best first. */
+  search(query: string, limit = 60): WordEntry[] {
+    const d = this.data;
+    const gloss = glossQuery(query);
+    const typed = stripAccents(foldKey(this.lang, query)).toLowerCase().replace(/\s+/g, ' ').trim();
+    if (!gloss || !typed) return [];
+    const best = new Map<string, { score: number; c: Cand }>();
+    const put = (c: Cand, score: number): void => {
+      const rank = d.rank[c.e];
+      const s = score + (rank ? Math.max(0, 40 - 9 * Math.log10(rank)) : -12);
+      const was = best.get(d.key[c.e]);
+      if (!was || was.score < s) best.set(d.key[c.e], { score: s, c });
+    };
+    const plain = (e: number): Cand => ({ e, desc: -1, stress: -1, penalty: 0 });
+    // By its spelling: exactly, or the words it starts.
+    const spelled = (key: string, folded: string): void => {
+      if (!folded.startsWith(typed)) return;
+      const extra = folded.length - typed.length;
+      if (extra && typed.length < 2) return;
+      for (const e of d.byKey.get(key) ?? []) put(plain(e), extra ? 40 - 3 * Math.min(extra, 10) : d.rank[e] ? 110 : 92);
+    };
+    for (const key of d.byKey.keys()) spelled(key, this.lang.keepCase ? key.toLowerCase() : key);
+    for (const [folded, keys] of d.plainKeys()) for (const key of keys) spelled(key, folded.toLowerCase());
+    // As a form of another word (went, fui, ging).
+    if (!typed.includes(' ')) for (const c of this.analyze(query.trim(), false).cands) if (!c.accent) put(c, 92 - 10 * Math.min(c.penalty, 4));
+    // By its meaning.
+    for (let e = 0; e < d.senses.length; e++) {
+      if (!gloss.re.test(d.senses[e])) continue;
+      const s = bestSense(d.parseSenses(e), gloss);
+      // The word's hint is its best short meaning, whatever order the dictionary has them in (stazione "station", not "position").
+      const hint = d.rank[e] ? glossScore(d.hint[e], gloss) : 0;
+      if (s) put(plain(e), Math.max(s, hint > 90 ? hint : 0));
+    }
+    const rows: { score: number; entry: () => WordEntry | undefined }[] = [...best].map(([key, { score, c }]) => ({
+      score,
+      entry: () => this.entriesFor([c, ...(d.byKey.get(key) ?? []).filter((e) => e !== c.e).map(plain)])[0],
+    }));
+    for (const p of d.phrases.values()) {
+      const folded = stripAccents(p.key).toLowerCase();
+      const bySpelling = folded === typed ? 130 : folded.startsWith(`${typed} `) ? 38 : 0;
+      const senses = bySpelling || gloss.re.test(p.senses) || gloss.re.test(p.hint) ? d.sensesOf(p.senses, 'phrase') : [];
+      if (!senses.length && p.hint && (bySpelling || gloss.re.test(p.hint))) senses.push({ pos: posLabel('phrase'), glosses: [p.hint] });
+      const score = Math.max(bySpelling, bestSense(senses, gloss));
+      // A phrase has no count of its own: as a word of middling rank, a longer one (como quiera que) as a rarer word.
+      if (score) rows.push({ score: score + 14 - 3 * (p.key.split(' ').length - 2), entry: () => ({ head: p.key, senses, source: 'Wiktionary' }) });
+    }
+    rows.sort((a, b) => b.score - a.score);
+    return rows.slice(0, limit).map((r) => r.entry()).filter((e): e is WordEntry => !!e);
   }
 
   keyOf(head: string): string {
