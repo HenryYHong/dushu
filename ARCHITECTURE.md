@@ -1301,6 +1301,12 @@ books go through the account, and so do the reader's corrections (§4.12: names 
   Worker secret `ANTHROPIC_API_KEY`. A request is counted before it is sent (`claudeStart`, 429 `daily_limit` past the limits) and its
   tokens after (`claudeUsed`), per account per UTC day. The app's translator (`src/translate/claude.ts`) goes through the account when
   signed in, else the Mac; Local only turns Claude off either way.
+  - *Its own client* (`cloud/src/claude.ts`), not the SDK's: on Workers Free a request has about 10 ms of CPU, and the SDK's stream,
+    which handles every few words of the answer as an event and keeps the whole message up to date at each, took 12 to 14 ms for a
+    page saved ahead. Cloudflare cut those off mid-answer (`exceededCpu` in `wrangler tail`, nothing in the app but "Waiting for the
+    connection"). A passage of more than `WHOLE_FROM` (300) characters is asked for whole (`stream: false`) and read once, with an
+    empty line every 15 s, as the app gives up on 45 s of silence; a sentence or two still streams, parsed a network chunk at a time.
+    `tests/cloud/claude-client.test.ts` holds its request to the SDK's. The Mac has no such limit and keeps the SDK.
 - **Signing in with Google** (`src/core/google.ts`, `cloud/src/google.ts`, `POST /auth/google`): OpenID Connect's implicit flow in the
   same window, with no popup, no Google script and no client secret. The web client is the Google Cloud project "lingupengu"
   (`GOOGLE_CLIENT_ID` in `src/core/cloudUrl.ts` and in `cloud/wrangler.toml` `[vars]`; scopes `openid email`; its only authorized

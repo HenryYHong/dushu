@@ -6,11 +6,11 @@
 // Workers AI, kept together under its free daily allowance (SPEECH_MAX_CHARS, TRANSLATE_NEURONS). A third object, the
 // directory, lists the accounts by time zone, so the hourly cron can send review reminders at each person's 6 PM (directory.ts,
 // followups.ts, push.ts).
-import Anthropic from '@anthropic-ai/sdk';
 import { verifyAuthenticationResponse, verifyRegistrationResponse, type AuthenticationResponseJSON, type RegistrationResponseJSON, type WebAuthnCredential } from '@simplewebauthn/server';
 import { isoBase64URL, isoUint8Array } from '@simplewebauthn/server/helpers';
 import { AccountCore, BOOK_CHUNK, CloudError, LimitsCore, OWNER_ONLY_CLAUDE, allowedEmail, normalEmail, type ClaudeLimits, type Invite, type PasskeyRecord, type SignedIn, type Take } from './account';
 import { sqlDirectory, sqlLimits, sqlStore, type SqlStorage } from './sqlStore';
+import { WHOLE_FROM, claudeClient } from './claude';
 import { codeEmail, logMailer, resendMailer, type Mailer } from './mail';
 import { DirectoryCore, FOLLOWUP_BATCH } from './directory';
 import { EMAIL_GAP_MS, FOLLOWUP_EMAILS, runFollowup, unsubscribePage, type FollowupDeps } from './followups';
@@ -251,9 +251,12 @@ function bearer(request: Request, env: Env): { stub: DurableObjectStub; secret: 
   return { stub: env.ACCOUNTS.get(id), secret: m[2], id: m[1] };
 }
 
+const CLAUDE_BEAT_MS = 15_000;
+
 /**
  * Claude through the account: the same request checks, prompt and answer stream as the Mac (src/translate/claudeServer.ts),
- * so the app reads it the same way (NDJSON events: text, then done or error).
+ * so the app reads it the same way (NDJSON events: text, then done or error). The free plan's CPU time is why it does not
+ * use the SDK's client (claude.ts).
  */
 async function claudeTranslate(request: Request, env: Env, ctx: ExecutionContext | undefined): Promise<Response> {
   const { stub, secret: s } = bearer(request, env);
@@ -268,7 +271,10 @@ async function claudeTranslate(request: Request, env: Env, ctx: ExecutionContext
   const send = (event: object) => writer.write(encode.encode(JSON.stringify(event) + '\n')).catch(() => {});
   const ctl = new AbortController();
   request.signal?.addEventListener?.('abort', () => ctl.abort());
-  const client = env.claudeClient?.(env.ANTHROPIC_API_KEY) ?? new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, timeout: 90_000 }) as unknown as ServerClient;
+  const client = env.claudeClient?.(env.ANTHROPIC_API_KEY) ?? claudeClient(env.ANTHROPIC_API_KEY, { whole: parsed.request.text.length > WHOLE_FROM });
+  // An answer asked for whole takes a while with nothing to show for it, and the app gives up on 45 s of silence
+  // (src/translate/claude.ts CLAUDE_QUIET_MS): an empty line, which it passes over, says that this is still at work.
+  const beat = setInterval(() => void writer.write(encode.encode('\n')).catch(() => {}), CLAUDE_BEAT_MS);
   const work = (async () => {
     try {
       const r = await runClaude(client, parsed.request, 'low', ctl.signal, (delta) => void send({ type: 'text', text: delta }));
@@ -280,6 +286,7 @@ async function claudeTranslate(request: Request, env: Env, ctx: ExecutionContext
         await send({ type: 'error', code: f.code, message: f.message });
       }
     } finally {
+      clearInterval(beat);
       await writer.close().catch(() => {});
     }
   })();
